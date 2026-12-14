@@ -194,7 +194,7 @@ body.app .demo{display:none}
   </section>
   <section id="p-files" role="tabpanel" aria-labelledby="t-files" hidden>
     <div class="kinds" role="group" aria-label="File type"><button class="btn pri" id="chip-radar">Leases</button><button class="btn" id="chip-seller">Sellers</button><button class="btn" id="chip-buyer">Buyers</button><button class="btn" id="chip-renter">Renters</button><button class="btn" id="chip-investor">Investors</button></div>
-    <div class="btns tools"><button class="btn" id="addFileBtn">+ New file</button><details class="more menu"><summary>Backup</summary><div class="bd2"><div class="btns"><button class="btn" id="saveBtn">Download backup</button><button class="btn" id="loadBtn">Load backup</button><input type="file" id="load-file" accept=".json,application/json" hidden></div>
+    <div class="btns tools"><button class="btn" id="addFileBtn">+ New file</button><details class="more menu"><summary>Settings</summary><div class="bd2"><div class="btns"><button class="btn" id="remBtn" type="button">Email reminders: on</button></div><div class="btns"><button class="btn" id="saveBtn">Download backup</button><button class="btn" id="loadBtn">Load backup</button><input type="file" id="load-file" accept=".json,application/json" hidden></div>
     <div id="save-note" class="note" hidden></div>
     <div id="save-box" hidden><label class="small muted" for="save-text">Backup text</label><textarea id="save-text" rows="4" style="width:100%;font:12px ui-monospace,monospace;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px"></textarea><div class="btns" style="margin-top:6px"><button class="btn" id="load-text">Load this text</button></div></div>
     </div></details></div>
@@ -617,7 +617,7 @@ function llDl0(u){var c=S.view(u),o=[];if(u.closed)return o;
   if(c.status==='served'||u.decision==='HOLD')return o;
   if(u.stage==='DRAFTED'&&!u.proof){o.push({d:iso(c.serveBy),t:'Serve the N1 and file the served copy',hard:1});return o}
   if(c.left>120&&!c.missed)return o;
-  o.push({d:iso(c.review),t:'Get the owner\'s decision: increase or hold'},{d:iso(c.serveBy),t:'N1 serve-by',hard:1});
+  o.push({d:iso(c.review),t:((window.SBROLE==='landlord')?'Decide: increase or hold':'Get the owner\'s decision: increase or hold')},{d:iso(c.serveBy),t:'N1 serve-by',hard:1});
   return o}
 function next(list){var up=list.filter(function(x){return parse(x.d)>=T||x.hard});return up[0]||null}
 function state(x){if(!x)return ['Nothing due',''];var n=daysBetween(T,parse(x.d));return n<0?['Overdue','red']:n===0?['Today','red']:n<=7?['This week','warn']:['On track','acc']}
@@ -979,6 +979,10 @@ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.c
   if(a==='delyes'){mDel[kind]=false;if(kind==='radar'){var i=S.units.indexOf(r);if(i>=0)S.units.splice(i,1);S.open(S.units[0]?S.units[0].id:0)}else{var j=files.indexOf(r);if(j>=0)files.splice(j,1);var f=files.filter(function(x){return x.kind===kind})[0];sel[kind]=f?f.id:0;rerender(kind)}manageAll(true)}});
 if(window.MutationObserver)Object.keys(DET).forEach(function(k){var el=$(DET[k]);if(el)new MutationObserver(function(){if(!el.querySelector('.manage'))manageOne(k,true)}).observe(el,{childList:true})});
 window.SBio={exportAll:exportAll,importAll:importAll};
+window.SBdue=function(){var o=[],lim=iso(addDays(T,120)),ll=(window.SBROLE==='landlord');function put(x,w){if(x&&x.d&&x.d<=lim)o.push({d:x.d,t:String(x.t||'').replace(/<[^>]+>/g,'').slice(0,120),w:String(w||'').slice(0,80),h:x.hard?1:0})}
+  S.units.forEach(function(u){if(u.closed||(ll&&u.side==='tenant'))return;llDeadlines(u).forEach(function(x){put(x,u.addr)})});
+  if(!ll)files.forEach(function(f){if(f.closed)return;deadlines(f).forEach(function(x){put(x,f.addr)})});
+  o.sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:0});return o.slice(0,200)};
 showKind('radar',false);refresh();
 window.SBtest={files:files,deadlines:deadlines,ownUse:ownUse,actSeller:actSeller,actBuyer:actBuyer,actRenter:actRenter,actInvestor:actInvestor,sel:sel,msg:msg,fileNexts:fileNexts,stage:stage,showKind:showKind};
 })();
@@ -1035,15 +1039,20 @@ window.SBtest={files:files,deadlines:deadlines,ownUse:ownUse,actSeller:actSeller
       signIn:function(e,p){return sb.auth.signInWithPassword({email:e,password:p}).then(function(r){if(r.error)fail(r.error);uid=r.data.user.id;return r.data.user})},
       signUp:function(e,p){return sb.auth.signUp({email:e,password:p}).then(function(r){if(r.error)fail(r.error);if(r.data.session){uid=r.data.user.id;return {user:r.data.user}}return {confirm:true}})},
       signOut:function(){return sb.auth.signOut()},
-      load:function(){return sb.from('workspaces').select('role,data').maybeSingle().then(function(r){if(r.error)fail(r.error);return r.data})},
-      save:function(role,data){return sb.from('workspaces').upsert({owner:uid,role:role,data:data,updated_at:new Date().toISOString()}).then(function(r){if(r.error)fail(r.error)})}
+      load:function(){return sb.from('workspaces').select('role,data,remind').maybeSingle().then(function(r){if(!r.error)return r.data;
+        return sb.from('workspaces').select('role,data').maybeSingle().then(function(q){if(q.error)fail(q.error);return q.data})})},
+      save:function(role,data,remind){var base={owner:uid,role:role,data:data,updated_at:new Date().toISOString()},full={owner:uid,role:role,data:data,due:window.SBdue(),remind:remind!==false,updated_at:base.updated_at};
+        return sb.from('workspaces').upsert(full).then(function(r){if(!r.error)return;
+          return sb.from('workspaces').upsert(base).then(function(q){if(q.error)fail(q.error)})})}
     }})();
-  var role=null,last='',timer=0,ready=false,busy=false;
+  var role=null,last='',timer=0,ready=false,busy=false,remind=true;
+  function sig(d){return JSON.stringify(d)+role+(remind?1:0)+JSON.stringify(window.SBdue())}
+  function remUi(){var x=$('remBtn');if(x)x.textContent='Email reminders: '+(remind?'on':'off')}
   function say(t,bad){var m=$('au-msg');m.textContent=t;m.className='note'+(bad?' red':' ok');m.hidden=!t}
   function state(t){$('saveState').textContent=t}
   function snap(){var o=JSON.parse(window.SBio.exportAll());return {v:1,units:o.units,files:o.files}}
-  function flush(){if(!ready||busy||!role)return;var d=snap(),s=JSON.stringify(d)+role;if(s===last)return;busy=true;state('Saving');
-    store.save(role,d).then(function(){last=s;busy=false;state('Saved');if(JSON.stringify(snap())+role!==last)queue()},function(){busy=false;state('Not saved. Check your connection')})}
+  function flush(){if(!ready||busy||!role)return;var d=snap(),s=sig(d);if(s===last)return;busy=true;state('Saving');
+    store.save(role,d,remind).then(function(){last=s;busy=false;state('Saved');if(sig(snap())!==last)queue()},function(){busy=false;state('Not saved. Check your connection')})}
   function queue(){clearTimeout(timer);timer=setTimeout(flush,1200)}
   ['click','change','input'].forEach(function(ev){document.addEventListener(ev,function(){if(ready)queue()},true)});
   document.addEventListener('visibilitychange',function(){if(document.hidden)flush()});
@@ -1052,17 +1061,19 @@ window.SBtest={files:files,deadlines:deadlines,ownUse:ownUse,actSeller:actSeller
     store.load().then(function(row){
       var d=row&&row.data&&Array.isArray(row.data.units)?row.data:{v:1,units:[],files:[]};
       window.SBio.importAll(JSON.stringify({v:1,units:d.units,files:d.files||[]}));
-      if(row&&row.role){role=row.role;last=JSON.stringify(snap())+role;ready=true;window.SBrole.set(role);state('Saved')}
+      remind=!(row&&row.remind===false);remUi();
+      if(row&&row.role){role=row.role;ready=true;last='';window.SBrole.set(role)}
       else{ready=true;window.SBrole.choose()}
     },function(e){b.classList.add('authing');$('p-auth').hidden=false;$('outBtn').hidden=true;say('Could not open your files: '+e.message,true)})}
   if(!store){say('Could not load the sign-in service. Check your connection and reload.',true);return}
   function go(up){var e=$('au-email').value.trim(),p=$('au-pw').value;if(!e||p.length<8){say('Enter your email and a password of 8 or more characters.',true);return}
     say(up?'Creating your account':'Signing in');
     (up?store.signUp(e,p):store.signIn(e,p)).then(function(r){if(r&&r.confirm){say('Check your email for a confirmation link, then sign in here.');return}say('');$('au-pw').value='';enter()},function(err){say(err.message,true)})}
+  var rb=$('remBtn');if(rb)rb.addEventListener('click',function(){remind=!remind;remUi();if(ready)flush()});
   $('authForm').addEventListener('submit',function(ev){ev.preventDefault();go(false)});
   $('au-up').addEventListener('click',function(){go(true)});
   $('outBtn').addEventListener('click',function(){clearTimeout(timer);var done=function(){location.reload()};
-    var d=snap(),s=JSON.stringify(d)+role;(ready&&role&&s!==last?store.save(role,d):Promise.resolve()).then(function(){return store.signOut()}).then(done,done)});
+    var d=snap(),s=sig(d);(ready&&role&&s!==last?store.save(role,d,remind):Promise.resolve()).then(function(){return store.signOut()}).then(done,done)});
   store.session().then(function(u){if(u)enter()},function(){});
 })();
 </script>
