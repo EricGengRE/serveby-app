@@ -151,6 +151,8 @@ body.role-landlord .plans{grid-template-columns:minmax(0,420px)}
 #p-auth{padding-block:28px 48px}#p-auth h1{margin-bottom:16px}
 body.authing nav.tabs,body.authing main,body.authing footer,body.authing #p-role{display:none}
 body.app .demo{display:none}
+body.paying nav.tabs,body.paying main,body.paying footer,body.choosing #p-pay,body.authing #p-pay{display:none}
+#p-pay{padding-block:28px 48px}#p-pay h1{margin-bottom:16px}#p-pay a.btn{text-decoration:none}
 #saveState{margin-right:8px;white-space:nowrap}#outBtn{padding:4px 12px;font-size:.8rem;border-radius:99px;flex:0 0 auto;margin-left:6px}
 .brand{flex-wrap:wrap;row-gap:6px}
 </style>
@@ -180,6 +182,16 @@ body.app .demo{display:none}
   </div>
 </section>
 
+<section id="p-pay" class="wrap" hidden>
+  <h1 id="pay-title">Trial ended</h1>
+  <div class="authbox panel">
+    <b id="pay-plan"></b>
+    <span class="small muted">Files kept. Cancel anytime.</span>
+    <div id="pay-msg" class="note" hidden></div>
+    <div class="btns"><a class="btn pri" id="pay-go" href="#">Subscribe</a><button class="btn" id="pay-check" type="button">Paid already</button></div>
+  </div>
+</section>
+
 <nav class="tabs"><div class="wrap" role="tablist">
   <button class="tab" role="tab" id="t-today" aria-controls="p-today" aria-selected="true">Today</button>
   <button class="tab" role="tab" id="t-files" aria-controls="p-files" aria-selected="false">Files</button>
@@ -194,7 +206,7 @@ body.app .demo{display:none}
   </section>
   <section id="p-files" role="tabpanel" aria-labelledby="t-files" hidden>
     <div class="kinds" role="group" aria-label="File type"><button class="btn pri" id="chip-radar">Leases</button><button class="btn" id="chip-seller">Sellers</button><button class="btn" id="chip-buyer">Buyers</button><button class="btn" id="chip-renter">Renters</button><button class="btn" id="chip-investor">Investors</button></div>
-    <div class="btns tools"><button class="btn" id="addFileBtn">+ New file</button><details class="more menu"><summary>Settings</summary><div class="bd2"><div class="btns"><button class="btn" id="remBtn" type="button">Email reminders: on</button></div><div class="btns"><button class="btn" id="saveBtn">Download backup</button><button class="btn" id="loadBtn">Load backup</button><input type="file" id="load-file" accept=".json,application/json" hidden></div>
+    <div class="btns tools"><button class="btn" id="addFileBtn">+ New file</button><details class="more menu"><summary>Settings</summary><div class="bd2"><div class="btns"><button class="btn" id="remBtn" type="button">Email reminders: on</button><button class="btn" id="planBtn" type="button" hidden></button></div><div class="btns"><button class="btn" id="saveBtn">Download backup</button><button class="btn" id="loadBtn">Load backup</button><input type="file" id="load-file" accept=".json,application/json" hidden></div>
     <div id="save-note" class="note" hidden></div>
     <div id="save-box" hidden><label class="small muted" for="save-text">Backup text</label><textarea id="save-text" rows="4" style="width:100%;font:12px ui-monospace,monospace;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px"></textarea><div class="btns" style="margin-top:6px"><button class="btn" id="load-text">Load this text</button></div></div>
     </div></details></div>
@@ -285,8 +297,8 @@ body.app .demo{display:none}
   <section id="p-plans" role="tabpanel" aria-labelledby="t-plans" hidden>
     
     <div class="plans">
-      <div class="panel plan"><span class="label">Agents</span><h2>Solo</h2><div class="price num">$29<span class="small muted"> / month</span></div><ul class="small"><li>25 active files</li><li>Unlimited deal rollouts</li><li>Renewal report for owners</li></ul></div>
-      <div class="panel plan"><span class="label">Small landlords</span><h2>Owner</h2><div class="price num">$5<span class="small muted"> / unit / month</span></div><ul class="small"><li>Serve-by dates per unit</li><li>Proof of service on file</li><li>Break-even check</li></ul></div>
+      <div class="panel plan"><span class="label">Agents</span><h2>Solo</h2><div class="price num">$29<span class="small muted"> / month</span></div><ul class="small"><li>30 days free</li><li>25 active files</li><li>Unlimited deal rollouts</li><li>Renewal report for owners</li></ul></div>
+      <div class="panel plan"><span class="label">Small landlords</span><h2>Owner</h2><div class="price num">$9<span class="small muted"> / month</span></div><ul class="small"><li>30 days free</li><li>Serve-by dates per unit</li><li>Proof of service on file</li><li>Break-even check</li></ul></div>
       <div class="panel plan"><span class="label">Brokerages</span><h2>Office</h2><div class="price num">$12<span class="small muted"> / agent / month</span></div><ul class="small"><li>Office view</li><li>Open lockboxes and missing proofs</li><li>Export for file review</li></ul></div>
     </div>
     </section>
@@ -1002,7 +1014,9 @@ window.SBtest={files:files,deadlines:deadlines,ownUse:ownUse,actSeller:actSeller
   var tf=document.getElementById('t-files');if(tf)tf.addEventListener('click',function(e){if(e.isTrusted)splits.forEach(function(s){s.classList.remove('showdetail')})});
 })();
 </script>
-<script>window.SBAPP={url:'https://hbcbiqvwozmxeikusaeo.supabase.co',key:'sb_publishable_zCT_1DIJf-wr52qaWXC7HQ_vyjHGTGo'};</script>
+<script>window.SBAPP={url:'https://hbcbiqvwozmxeikusaeo.supabase.co',key:'sb_publishable_zCT_1DIJf-wr52qaWXC7HQ_vyjHGTGo'};
+/* Stripe payment links. Empty = no paywall. */
+window.SBPAY={agent:'',landlord:'',portal:''};</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (function(){
@@ -1032,13 +1046,15 @@ window.SBtest={files:files,deadlines:deadlines,ownUse:ownUse,actSeller:actSeller
   b.classList.add('app','authing');$('p-auth').hidden=false;
   var store=window.SBFAKE||(function(){
     if(!window.supabase){return null}
-    var sb=window.supabase.createClient(cfg.url,cfg.key),uid=null;
+    var sb=window.supabase.createClient(cfg.url,cfg.key),uid=null,mail='';
     function fail(e){throw new Error(e&&e.message?e.message:'Something went wrong')}
     return {
-      session:function(){return sb.auth.getSession().then(function(r){var u=r.data&&r.data.session?r.data.session.user:null;uid=u?u.id:null;return u})},
-      signIn:function(e,p){return sb.auth.signInWithPassword({email:e,password:p}).then(function(r){if(r.error)fail(r.error);uid=r.data.user.id;return r.data.user})},
-      signUp:function(e,p){return sb.auth.signUp({email:e,password:p}).then(function(r){if(r.error)fail(r.error);if(r.data.session){uid=r.data.user.id;return {user:r.data.user}}return {confirm:true}})},
+      session:function(){return sb.auth.getSession().then(function(r){var u=r.data&&r.data.session?r.data.session.user:null;uid=u?u.id:null;mail=u?u.email:'';return u})},
+      signIn:function(e,p){return sb.auth.signInWithPassword({email:e,password:p}).then(function(r){if(r.error)fail(r.error);uid=r.data.user.id;mail=r.data.user.email;return r.data.user})},
+      signUp:function(e,p){return sb.auth.signUp({email:e,password:p}).then(function(r){if(r.error)fail(r.error);if(r.data.session){uid=r.data.user.id;mail=r.data.user.email;return {user:r.data.user}}return {confirm:true}})},
       signOut:function(){return sb.auth.signOut()},
+      me:function(){return uid?{id:uid,email:mail}:null},
+      plan:function(fresh){return sb.rpc('serveby_plan',{p_refresh:!!fresh}).then(function(r){return r.error?null:r.data},function(){return null})},
       load:function(){return sb.from('workspaces').select('role,data,remind').maybeSingle().then(function(r){if(!r.error)return r.data;
         return sb.from('workspaces').select('role,data').maybeSingle().then(function(q){if(q.error)fail(q.error);return q.data})})},
       save:function(role,data,remind){var base={owner:uid,role:role,data:data,updated_at:new Date().toISOString()},full={owner:uid,role:role,data:data,due:window.SBdue(),remind:remind!==false,updated_at:base.updated_at};
@@ -1047,6 +1063,20 @@ window.SBtest={files:files,deadlines:deadlines,ownUse:ownUse,actSeller:actSeller
     }})();
   var role=null,last='',timer=0,ready=false,busy=false,remind=true;
   function sig(d){return JSON.stringify(d)+role+(remind?1:0)+JSON.stringify(window.SBdue())}
+  var plan=null,PAY=window.SBPAY||{};
+  function price(r){return r==='landlord'?'Landlord \u00b7 $9 a month':'Agent \u00b7 $29 a month'}
+  function link(r){var u=PAY[r],m=store.me?store.me():null;if(!u||!m)return '';
+    return u+(u.indexOf('?')<0?'?':'&')+'client_reference_id='+encodeURIComponent(m.id)+'&locked_prefilled_email='+encodeURIComponent(m.email||'')}
+  function left(){return plan?Math.ceil((new Date(plan.trial_ends).getTime()-Date.now())/864e5):0}
+  function allowed(){if(!plan||!plan.on||!role||!PAY[role])return true;if(left()>0)return true;
+    return !!plan.paid&&(plan.plan==='agent'||role==='landlord')}
+  function payMsg(t){var m=$('pay-msg');m.textContent=t;m.hidden=!t}
+  function gate(){var open=allowed();b.classList.toggle('paying',!open);$('p-pay').hidden=open;
+    if(!open){$('pay-title').textContent=plan.paid?'Agent plan needed':'Trial ended';$('pay-plan').textContent=price(role);$('pay-go').href=link(role);window.scrollTo(0,0)}
+    var pb=$('planBtn');if(!pb)return;if(!plan||!plan.on||!role||!PAY[role]){pb.hidden=true;return}
+    pb.hidden=false;var d=left();
+    pb.textContent=plan.paid?'Plan: '+(plan.plan==='agent'?'Agent':'Landlord'):(d>0?'Trial: '+d+(d===1?' day':' days')+' left':'Subscribe')}
+  function getPlan(fresh){return (store.plan?store.plan(fresh):Promise.resolve(null)).then(function(p){plan=p;gate();return p})}
   function remUi(){var x=$('remBtn');if(x)x.textContent='Email reminders: '+(remind?'on':'off')}
   function say(t,bad){var m=$('au-msg');m.textContent=t;m.className='note'+(bad?' red':' ok');m.hidden=!t}
   function state(t){$('saveState').textContent=t}
@@ -1056,7 +1086,7 @@ window.SBtest={files:files,deadlines:deadlines,ownUse:ownUse,actSeller:actSeller
   function queue(){clearTimeout(timer);timer=setTimeout(flush,1200)}
   ['click','change','input'].forEach(function(ev){document.addEventListener(ev,function(){if(ready)queue()},true)});
   document.addEventListener('visibilitychange',function(){if(document.hidden)flush()});
-  window.SBonRole=function(r){role=r;if(ready)flush()};
+  window.SBonRole=function(r){role=r;gate();if(ready)flush()};
   function enter(){b.classList.remove('authing');$('p-auth').hidden=true;$('outBtn').hidden=false;
     store.load().then(function(row){
       var d=row&&row.data&&Array.isArray(row.data.units)?row.data:{v:1,units:[],files:[]};
@@ -1064,11 +1094,16 @@ window.SBtest={files:files,deadlines:deadlines,ownUse:ownUse,actSeller:actSeller
       remind=!(row&&row.remind===false);remUi();
       if(row&&row.role){role=row.role;ready=true;last='';window.SBrole.set(role)}
       else{ready=true;window.SBrole.choose()}
+      var back=/[?&]paid=1/.test(location.search);
+      if(back){try{history.replaceState(null,'',location.pathname)}catch(e){}}
+      getPlan(back).then(function(p){if(back&&p&&p.on&&!p.paid)setTimeout(function(){getPlan(true)},22000)});
     },function(e){b.classList.add('authing');$('p-auth').hidden=false;$('outBtn').hidden=true;say('Could not open your files: '+e.message,true)})}
   if(!store){say('Could not load the sign-in service. Check your connection and reload.',true);return}
   function go(up){var e=$('au-email').value.trim(),p=$('au-pw').value;if(!e||p.length<8){say('Enter your email and a password of 8 or more characters.',true);return}
     say(up?'Creating your account':'Signing in');
     (up?store.signUp(e,p):store.signIn(e,p)).then(function(r){if(r&&r.confirm){say('Check your email for a confirmation link, then sign in here.');return}say('');$('au-pw').value='';enter()},function(err){say(err.message,true)})}
+  var pc=$('pay-check');if(pc)pc.addEventListener('click',function(){payMsg('Checking');getPlan(true).then(function(p){payMsg(p&&p.paid?'':'No payment found yet. Try again in a minute.')})});
+  var pl=$('planBtn');if(pl)pl.addEventListener('click',function(){var u=plan&&plan.paid?PAY.portal:link(role);if(u)location.href=u});
   var rb=$('remBtn');if(rb)rb.addEventListener('click',function(){remind=!remind;remUi();if(ready)flush()});
   $('authForm').addEventListener('submit',function(ev){ev.preventDefault();go(false)});
   $('au-up').addEventListener('click',function(){go(true)});
