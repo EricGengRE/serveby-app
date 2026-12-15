@@ -367,9 +367,9 @@ window.SBlease=(function(){
     if(!o.start)o.start=dateAfter(text,/commenc\w+(?: on)?|term (?:begins|starts)(?: on)?|starting on|beginning on|lease start(?:s| date)?:?/i,120);
     if(!o.end)o.end=dateAfter(text,/terminat\w+ on|ending on|ends on|expir\w+ on|lease end(?:s| date)?:?|until and including/i,120);
     if(!o.rent)o.rent=moneyAfter(text,/monthly rent(?: of)?:?|rent of|\bRENT\s*:|per month of/i,280);
-    if(!o.addr){var a=/(?:premises known as|municipally known as|rental unit (?:located )?at|property (?:located )?at|premises (?:located )?at|address of the (?:rental unit|premises))\s*:?\s*([^\n]{6,90})/i.exec(text);if(a&&!/Unit \(e\.g|Street Number/i.test(a[1]))o.addr=clean(a[1]);
+    if(!o.addr){var a=/(?:premises known as|municipally known as|rental unit (?:located )?at|property (?:located )?at|address of the (?:rental unit|premises))\s*:?\s*([^\n]{6,90})/i.exec(text);if(a&&!/Unit \(e\.g|Street Number/i.test(a[1]))o.addr=clean(a[1]);
       else{a=/(?:premises known as|municipally known as)\s*:?\s*\n\s*([^\n]{6,90})/i.exec(text);if(a&&!/Unit \(e\.g|Street Number/i.test(a[1]))o.addr=clean(a[1])}}
-    if(/\(e\.g\.|Street Number|City\/Town/i.test(o.addr))o.addr='';
+    if(/\(e\.g\.|Street Number|City\/Town/i.test(o.addr)||!/\d/.test(o.addr)||/^\.+$/.test(o.addr))o.addr='';
     if(!o.tenant){var t=/\bTENANT(?:\(S\))?\s*:\s*([^\n]{2,60})/i.exec(text);if(t)o.tenant=clean(t[1])}
     if(o.tenant&&!/[A-Za-z]{2}/.test(o.tenant))o.tenant='';
     if(o.addr)o.addr=o.addr.replace(/,?\s*\b(?:ON|Ontario|ONTARIO)\b.*$/,'').replace(/,\s*(?:Toronto|Mississauga|Ottawa|Hamilton|Brampton|Markham|Vaughan)\s*$/i,'');
@@ -390,7 +390,8 @@ window.SBlease=(function(){
       if(r[1]){o=fromFields(r[1]);if(!o.start&&!o.rent&&!o.addr)o=null}
       if(!o&&r[2].some(Boolean)){o=fromXfa(r[2].filter(Boolean));if(!o.start&&!o.rent&&!o.addr)o=null}
       var t=fromText(lines,text);if(!o)o=t;else['addr','tenant','rent','start','end'].forEach(function(k){if(!o[k])o[k]=t[k]});
-      o.note=text.replace(/\s/g,'').length<40?'Scan. Type it in.':(!o.addr&&!o.rent&&!o.start)?'Not read. Type it in.':'';return o})})}
+      o.note=text.replace(/\s/g,'').length<40?'Scan. Type it in.':(!o.addr&&!o.rent&&!o.start)?'Not read. Type it in.':'';
+      o.std=/Standard Form of Lease|Residential Tenancy Agreement/i.test(text)||r[2].some(Boolean);return o})})}
   return {read:read,_dates:dates}})();
 </script>
 
@@ -680,7 +681,7 @@ function plFiles(list){var fs=[].slice.call(list||[]),st=$('pl-status'),n=0,rows
   p.then(function(){st.textContent='';plRows=rows;plShow(rows.length?'Check each line before adding.':'');if(!rows.length)$('pl-out').innerHTML='<div class="note warn" style="margin-top:8px">Nothing to read in that file.</div>'})}
 $('addForm').addEventListener('change',function(e){if(e.target.id==='pl-pick')plFiles(e.target.files)});
 /* Connected folder (desktop Chrome and Edge). Read on this device. Nothing is uploaded. */
-var fold={h:null,busy:false,rows:[],ask:false},LEASEFILE=/lease|tenanc|2229|rental|agreement|\b400\b/i;
+var fold={h:null,busy:false,rows:[],ask:false},LEASEFILE=/lease|tenanc|2229|rental|agreement|\b400\b/i,NOTLEASE=/application|\b410\b|comps|schedule|receipt|amendment|instruction|credit|listing|representation|\b371\b|\b320\b|\b324\b|attachment|report|summary/i;
 function foldOk(){return typeof window.showDirectoryPicker==='function'&&!!window.SBlease}
 function idb(mode,fn){return new Promise(function(ok,no){try{var r=indexedDB.open('serveby',1);r.onupgradeneeded=function(){r.result.createObjectStore('kv')};r.onerror=function(){no(r.error)};
   r.onsuccess=function(){try{var tx=r.result.transaction('kv',mode),q=fn(tx.objectStore('kv'));tx.oncomplete=function(){ok(q?q.result:null)};tx.onerror=function(){no(tx.error)}}catch(e){no(e)}}}catch(e){no(e)}})}
@@ -691,7 +692,7 @@ function normAddr(a){return String(a||'').toLowerCase().replace(/[^a-z0-9]/g,'')
 function rdBuf(f){return new Promise(function(ok,no){var r=new FileReader();r.onload=function(){ok(r.result)};r.onerror=function(){no(new Error('read'))};r.readAsArrayBuffer(f)})}
 function foldWalk(dir,path,depth,out){if(depth>4||out.length>=400)return Promise.resolve();var it=dir.values();
   function step(){return it.next().then(function(r){if(r.done)return null;var e=r.value,p=path+e.name,nx=Promise.resolve();
-    if(e.kind==='directory')nx=foldWalk(e,p+'/',depth+1,out);else if(/\.pdf$/i.test(e.name)&&LEASEFILE.test(e.name)&&out.length<400)out.push({h:e,p:p});return nx.then(step)})}
+    if(e.kind==='directory'){if(!/superseded|^old$|archive/i.test(e.name))nx=foldWalk(e,p+'/',depth+1,out)}else if(/\.pdf$/i.test(e.name)&&LEASEFILE.test(e.name)&&!NOTLEASE.test(e.name)&&out.length<400)out.push({h:e,p:p});return nx.then(step)})}
   return step()}
 function foldUi(msg){var b=$('foldBar');if(!b)return;if(!fold.h){b.hidden=true;b.innerHTML='';return}b.hidden=false;var n=(fold.rows||[]).length,nm=esc(fold.h.name||'folder');
   b.innerHTML='<span class="muted">Folder: '+nm+(msg?' · '+esc(msg):fold.busy?' · checking':n?'':fold.ask?'':' · nothing new')+'</span>'
@@ -700,11 +701,14 @@ function foldUi(msg){var b=$('foldBar');if(!b)return;if(!fold.h){b.hidden=true;b
 function foldScan(){if(!fold.h||fold.busy)return Promise.resolve(0);fold.busy=true;fold.ask=false;foldUi();
   var out=[],seen=seenGet(),first=!seen.__t,cut=Date.now()-90*864e5,rows=[],have={},todo=[];units.forEach(function(u){have[normAddr(u.addr)]=1});
   return foldWalk(fold.h,'',0,out).then(function(){var p=Promise.resolve();
-    out.forEach(function(x){p=p.then(function(){return x.h.getFile()}).then(function(f){var key=x.p+'|'+f.size+'|'+f.lastModified;if(seen[key])return;if(first&&f.lastModified<cut){seen[key]=1;return}if(todo.length<40)todo.push({f:f,key:key,p:x.p})},function(){})});
+    out.forEach(function(x){p=p.then(function(){return x.h.getFile()}).then(function(f){var key=x.p+'|'+f.size+'|'+f.lastModified;if(seen[key])return;if(first&&f.lastModified<cut){seen[key]=1;return}if(todo.length<40)todo.push({f:f,key:key,p:x.p,m:f.lastModified})},function(){})});
     return p}).then(function(){var q=Promise.resolve();
     todo.forEach(function(t){q=q.then(function(){return rdBuf(t.f)}).then(function(buf){return window.SBlease.read(buf,t.p)}).then(function(o){
-      if((!o.start&&!o.rent)||(o.addr&&have[normAddr(o.addr)])){seen[t.key]=1;return}o.src=t.p;o.key=t.key;rows.push(o)},function(){})});
-    return q}).then(function(){seen.__t=Date.now();seenPut(seen);fold.busy=false;fold.rows=rows;foldUi();return rows.length},function(){fold.busy=false;foldUi('could not read it');return 0})}
+      if(!o.addr||!(o.rent>0)||!o.start||have[normAddr(o.addr)]){seen[t.key]=1;return}o.src=t.p;o.key=t.key;
+      o.rank=(o.std?4:0)+(/execut|fully.?signed|signed|final/i.test(t.p)?2:0)-(/unsigned|pending|draft|please sign|sent for|offer/i.test(t.p)?2:0);o.m=t.m||0;rows.push(o)},function(){})});
+    return q}).then(function(){var best={},keep=[];rows.forEach(function(o){var k=normAddr(o.addr),b=best[k];if(!b||o.rank>b.rank||(o.rank===b.rank&&o.m>b.m))best[k]=o});
+      rows.forEach(function(o){if(best[normAddr(o.addr)]===o)keep.push(o);else seen[o.key]=1});rows=keep;
+      seen.__t=Date.now();seenPut(seen);fold.busy=false;fold.rows=rows;foldUi();return rows.length},function(){fold.busy=false;foldUi('could not read it');return 0})}
 function foldOpen(){if(!(fold.rows||[]).length)return;if($('addForm').hidden)$('addBtn').click();plRows=fold.rows.slice();plShow('Check each line before adding.')}
 function foldConnect(){if(!foldOk())return;window.showDirectoryPicker({mode:'read'}).then(function(h){fold.h=h;idb('readwrite',function(s){return s.put(h,'folder')}).then(null,function(){});
   $('addForm').hidden=true;return foldScan().then(function(n){if(n)foldOpen()})},function(){})}
