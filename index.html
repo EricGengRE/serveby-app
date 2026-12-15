@@ -152,6 +152,9 @@ body.role-landlord .plans{grid-template-columns:minmax(0,420px)}
 body.authing nav.tabs,body.authing main,body.authing footer,body.authing #p-role{display:none}
 body.app .demo{display:none}
 body.paying nav.tabs,body.paying main,body.paying footer,body.choosing #p-pay,body.authing #p-pay{display:none}
+body.newpw nav.tabs,body.newpw main,body.newpw footer,body.newpw #p-role,body.newpw #p-pay,body.newpw #p-auth{display:none}
+#p-newpw{padding-block:28px 48px}#p-newpw h1{margin-bottom:16px}
+.linkbtn{background:none;border:0;padding:0;font:inherit;font-size:.85rem;color:var(--muted,inherit);text-decoration:underline;cursor:pointer}
 #p-pay{padding-block:28px 48px}#p-pay h1{margin-bottom:16px}#p-pay a.btn{text-decoration:none}
 #saveState{margin-right:8px;white-space:nowrap}#outBtn{padding:4px 12px;font-size:.8rem;border-radius:99px;flex:0 0 auto;margin-left:6px}
 .brand{flex-wrap:wrap;row-gap:6px}
@@ -170,7 +173,17 @@ body.paying nav.tabs,body.paying main,body.paying footer,body.choosing #p-pay,bo
     <label>Password<input id="au-pw" type="password" autocomplete="current-password" minlength="8" required></label>
     <div id="au-msg" class="note" hidden></div>
     <div class="btns"><button class="btn pri" type="submit" id="au-in">Sign in</button><button class="btn" type="button" id="au-up">Create account</button></div>
+    <div><button class="linkbtn" type="button" id="au-forgot">Forgot password</button></div>
     <p class="small muted">By creating an account you agree to the terms and privacy policy.</p>
+  </form>
+</section>
+
+<section id="p-newpw" class="wrap" hidden>
+  <h1>New password</h1>
+  <form id="newpwForm" class="authbox panel">
+    <label>Password<input id="np-pw" type="password" autocomplete="new-password" minlength="8" required></label>
+    <div id="np-msg" class="note" hidden></div>
+    <div class="btns"><button class="btn pri" type="submit">Save</button></div>
   </form>
 </section>
 
@@ -1046,14 +1059,18 @@ window.SBPAY={agent:'https://buy.stripe.com/test_fZufZhdJZ6AH3Wg7OSgw000',landlo
   b.classList.add('app','authing');$('p-auth').hidden=false;
   var store=window.SBFAKE||(function(){
     if(!window.supabase){return null}
-    var sb=window.supabase.createClient(cfg.url,cfg.key),uid=null,mail='';
+    var sb=window.supabase.createClient(cfg.url,cfg.key),uid=null,mail='',here=location.origin+location.pathname,recCb=null,recHit=false;
+    sb.auth.onAuthStateChange(function(ev){if(ev==='PASSWORD_RECOVERY'){recHit=true;if(recCb)recCb()}});
     function fail(e){throw new Error(e&&e.message?e.message:'Something went wrong')}
     return {
       session:function(){return sb.auth.getSession().then(function(r){var u=r.data&&r.data.session?r.data.session.user:null;uid=u?u.id:null;mail=u?u.email:'';return u})},
       signIn:function(e,p){return sb.auth.signInWithPassword({email:e,password:p}).then(function(r){if(r.error)fail(r.error);uid=r.data.user.id;mail=r.data.user.email;return r.data.user})},
-      signUp:function(e,p){return sb.auth.signUp({email:e,password:p}).then(function(r){if(r.error)fail(r.error);if(r.data.session){uid=r.data.user.id;mail=r.data.user.email;return {user:r.data.user}}return {confirm:true}})},
+      signUp:function(e,p){return sb.auth.signUp({email:e,password:p,options:{emailRedirectTo:here}}).then(function(r){if(r.error)fail(r.error);if(r.data.session){uid=r.data.user.id;mail=r.data.user.email;return {user:r.data.user}}return {confirm:true}})},
       signOut:function(){return sb.auth.signOut()},
       me:function(){return uid?{id:uid,email:mail}:null},
+      reset:function(e){return sb.auth.resetPasswordForEmail(e,{redirectTo:here}).then(function(r){if(r.error)fail(r.error)})},
+      setPassword:function(p){return sb.auth.updateUser({password:p}).then(function(r){if(r.error)fail(r.error)})},
+      onRecovery:function(cb){recCb=cb;if(recHit)cb()},
       plan:function(fresh){return sb.rpc('serveby_plan',{p_refresh:!!fresh}).then(function(r){return r.error?null:r.data},function(){return null})},
       load:function(){return sb.from('workspaces').select('role,data,remind').maybeSingle().then(function(r){if(!r.error)return r.data;
         return sb.from('workspaces').select('role,data').maybeSingle().then(function(q){if(q.error)fail(q.error);return q.data})})},
@@ -1104,6 +1121,13 @@ window.SBPAY={agent:'https://buy.stripe.com/test_fZufZhdJZ6AH3Wg7OSgw000',landlo
     (up?store.signUp(e,p):store.signIn(e,p)).then(function(r){if(r&&r.confirm){say('Check your email for a confirmation link, then sign in here.');return}say('');$('au-pw').value='';enter()},function(err){say(err.message,true)})}
   var pc=$('pay-check');if(pc)pc.addEventListener('click',function(){payMsg('Checking');getPlan(true).then(function(p){payMsg(p&&p.paid?'':'No payment found yet. Try again in a minute.')})});
   var pl=$('planBtn');if(pl)pl.addEventListener('click',function(){var u=plan&&plan.paid?PAY.portal:link(role);if(u)location.href=u});
+  var fg=$('au-forgot');if(fg)fg.addEventListener('click',function(){var e=$('au-email').value.trim();if(!e){say('Enter your email first.',true);return}
+    if(!store.reset){say('Not available here.',true);return}say('Sending');
+    store.reset(e).then(function(){say('Check your email for a reset link.')},function(err){say(err.message,true)})});
+  function npSay(t,bad){var m=$('np-msg');m.textContent=t;m.className='note'+(bad?' red':' ok');m.hidden=!t}
+  if(store.onRecovery)store.onRecovery(function(){b.classList.add('newpw');$('p-newpw').hidden=false;window.scrollTo(0,0)});
+  $('newpwForm').addEventListener('submit',function(ev){ev.preventDefault();var p=$('np-pw').value;if(p.length<8){npSay('8 or more characters.',true);return}npSay('Saving');
+    store.setPassword(p).then(function(){$('np-pw').value='';npSay('');b.classList.remove('newpw');$('p-newpw').hidden=true},function(err){npSay(err.message,true)})});
   var rb=$('remBtn');if(rb)rb.addEventListener('click',function(){remind=!remind;remUi();if(ready)flush()});
   $('authForm').addEventListener('submit',function(ev){ev.preventDefault();go(false)});
   $('au-up').addEventListener('click',function(){go(true)});
