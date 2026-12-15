@@ -668,8 +668,8 @@ var plRows=[];
 function plBad(r){return !String(r.addr||'').trim()?'No address':!(+r.rent>0)?'No rent':!/^\d{4}-\d{2}-\d{2}$/.test(r.start||'')?'No start date':''}
 function plSync(){[].forEach.call($('pl-out').querySelectorAll('[data-pl]'),function(i){var r=plRows[+i.dataset.i];if(!r)return;r[i.dataset.pl]=i.dataset.pl==='rent'?(i.value===''?null:+i.value):i.value})}
 function plShow(note){if(!plRows.length){$('pl-out').innerHTML='';return}var ok=plRows.filter(function(r){return !plBad(r)}).length;
-  $('pl-out').innerHTML=plRows.map(function(r,i){var bad=plBad(r),sub=[r.src?esc(r.src):'',r.tenant?esc(r.tenant):'',r.end?'to '+fmt(parse(r.end)).slice(4):'',r.note?esc(r.note):''].filter(Boolean).join(' · ');
-    return '<div class="plrow'+(bad?' bad':'')+'"><div class="grid"><label>Address<input data-pl="addr" data-i="'+i+'" value="'+esc(r.addr||'')+'"></label><label>Monthly rent<input data-pl="rent" data-i="'+i+'" type="number" min="1" step="0.01" value="'+(r.rent>0?r.rent:'')+'"></label><label>Lease started<input data-pl="start" data-i="'+i+'" type="date" value="'+esc(r.start||'')+'"></label></div>'+(sub||bad?'<span class="small muted">'+(bad?'<b>'+bad+'</b>'+(sub?' · ':''):'')+sub+'</span>':'')+'</div>'}).join('')
+  $('pl-out').innerHTML=plRows.map(function(r,i){var bad=plBad(r),sub=[r.src?esc(r.src):'',r.tenant?esc(r.tenant):'',r.end?(parse(r.end)<TODAY?'term ended ':'to ')+fmt(parse(r.end)).slice(4):'',r.note?esc(r.note):''].filter(Boolean).join(' · ');
+    return '<div class="plrow'+(bad?' bad':'')+'"><div class="grid"><label>Address<input data-pl="addr" data-i="'+i+'" value="'+esc(r.addr||'')+'"></label><label>Monthly rent<input data-pl="rent" data-i="'+i+'" type="number" min="1" step="0.01" value="'+(r.rent>0?r.rent:'')+'"></label><label>Lease started<input data-pl="start" data-i="'+i+'" type="date" value="'+esc(r.start||'')+'"></label></div>'+(sub||bad?'<span class="small muted">'+(bad?'<b>'+bad+'</b>'+(sub?' · ':''):'')+sub+'</span>':'')+'<div><button class="linkbtn" type="button" data-plx="'+i+'">Remove</button></div></div>'}).join('')
     +'<div class="btns" style="margin-top:8px"><button class="btn pri" id="pl-add" type="button">Add '+(ok||'')+(ok===1?' unit':' units')+'</button>'+(plRows.some(function(r){return r.key})?'<button class="btn" id="pl-skip" type="button">Skip</button>':'')+'</div>'+(note?'<p class="small muted" style="margin-top:6px">'+esc(note)+'</p>':'')}
 function plFiles(list){var fs=[].slice.call(list||[]),st=$('pl-status'),n=0,rows=[];if(!fs.length)return;
   function rd(f,how){return new Promise(function(ok,no){var r=new FileReader();r.onload=function(){ok(r.result)};r.onerror=function(){no(new Error('read'))};how==='text'?r.readAsText(f):r.readAsArrayBuffer(f)})}
@@ -699,16 +699,16 @@ function foldUi(msg){var b=$('foldBar');if(!b)return;if(!fold.h){b.hidden=true;b
     +(fold.busy?'':n?'<button class="btn pri" id="fold-open" type="button">'+n+(n===1?' new lease':' new leases')+'</button>':'<button class="btn" id="fold-check" type="button">Check</button>')
     +(fold.busy?'':'<button class="btn" id="fold-off" type="button">Disconnect</button>')}
 function foldScan(){if(!fold.h||fold.busy)return Promise.resolve(0);fold.busy=true;fold.ask=false;foldUi();
-  var out=[],seen=seenGet(),first=!seen.__t,cut=Date.now()-90*864e5,rows=[],have={},todo=[];units.forEach(function(u){have[normAddr(u.addr)]=1});
+  var out=[],seen=seenGet(),rows=[],have={},todo=[],done=0;units.forEach(function(u){have[normAddr(u.addr)]=1});
   return foldWalk(fold.h,'',0,out).then(function(){var p=Promise.resolve();
-    out.forEach(function(x){p=p.then(function(){return x.h.getFile()}).then(function(f){var key=x.p+'|'+f.size+'|'+f.lastModified;if(seen[key])return;if(first&&f.lastModified<cut){seen[key]=1;return}if(todo.length<40)todo.push({f:f,key:key,p:x.p,m:f.lastModified})},function(){})});
+    out.forEach(function(x){p=p.then(function(){return x.h.getFile()}).then(function(f){var key=x.p+'|'+f.size+'|'+f.lastModified;if(seen[key])return;if(todo.length<300)todo.push({f:f,key:key,p:x.p,m:f.lastModified})},function(){})});
     return p}).then(function(){var q=Promise.resolve();
-    todo.forEach(function(t){q=q.then(function(){return rdBuf(t.f)}).then(function(buf){return window.SBlease.read(buf,t.p)}).then(function(o){
+    todo.forEach(function(t){q=q.then(function(){done++;if(done%3===1)foldUi('reading '+done+' of '+todo.length);return rdBuf(t.f)}).then(function(buf){return window.SBlease.read(buf,t.p)}).then(function(o){
       if(!o.addr||!(o.rent>0)||!o.start||have[normAddr(o.addr)]){seen[t.key]=1;return}o.src=t.p;o.key=t.key;
       o.rank=(o.std?4:0)+(/execut|fully.?signed|signed|final/i.test(t.p)?2:0)-(/unsigned|pending|draft|please sign|sent for|offer/i.test(t.p)?2:0);o.m=t.m||0;rows.push(o)},function(){})});
-    return q}).then(function(){var best={},keep=[];rows.forEach(function(o){var k=normAddr(o.addr),b=best[k];if(!b||o.rank>b.rank||(o.rank===b.rank&&o.m>b.m))best[k]=o});
-      rows.forEach(function(o){if(best[normAddr(o.addr)]===o)keep.push(o);else seen[o.key]=1});rows=keep;
-      seen.__t=Date.now();seenPut(seen);fold.busy=false;fold.rows=rows;foldUi();return rows.length},function(){fold.busy=false;foldUi('could not read it');return 0})}
+    return q}).then(function(){var best={},keep=[];rows.forEach(function(o){var k=normAddr(o.addr),b=best[k];if(!b||o.start>b.start||(o.start===b.start&&(o.rank>b.rank||(o.rank===b.rank&&o.m>b.m))))best[k]=o});
+      rows.forEach(function(o){if(best[normAddr(o.addr)]===o)keep.push(o);else seen[o.key]=1});rows=keep.sort(function(a,b){return a.start<b.start?1:a.start>b.start?-1:0});
+      seenPut(seen);fold.busy=false;fold.rows=rows;foldUi();return rows.length},function(){fold.busy=false;foldUi('could not read it');return 0})}
 function foldOpen(){if(!(fold.rows||[]).length)return;if($('addForm').hidden)$('addBtn').click();plRows=fold.rows.slice();plShow('Check each line before adding.')}
 function foldConnect(){if(!foldOk())return;window.showDirectoryPicker({mode:'read'}).then(function(h){fold.h=h;idb('readwrite',function(s){return s.put(h,'folder')}).then(null,function(){});
   $('addForm').hidden=true;return foldScan().then(function(n){if(n)foldOpen()})},function(){})}
@@ -725,6 +725,7 @@ window.SBfold={auto:function(){if(!foldOk()||fold.h)return;idb('readonly',functi
   z.addEventListener('dragover',function(e){if(files(e))e.preventDefault()});
   z.addEventListener('drop',function(e){if(!files(e))return;e.preventDefault();n=0;z.classList.remove('drop');var fl=e.dataTransfer.files;if(!fl||!fl.length)return;if($('addForm').hidden)$('addBtn').click();plFiles(fl)})})();
 $('addForm').addEventListener('click',function(e){var id=e.target.id;
+  if(e.target.dataset&&e.target.dataset.plx!=null){plSync();var gone=plRows.splice(+e.target.dataset.plx,1);foldSeen(gone);foldUi();if(plRows.length)plShow('');else{$('pl-out').innerHTML='';if(gone[0]&&gone[0].key)$('addForm').hidden=true}return}
   if(id==='pl-open'){$('pl-box').hidden=!$('pl-box').hidden;if(!$('pl-box').hidden)$('pl-text').focus();return}
   if(id==='pl-read'){plRows=plParse($('pl-text').value);plShow(plRows.length?'Dates read as month/day/year.':'');if(!plRows.length)$('pl-out').innerHTML='<div class="note warn" style="margin-top:8px">Nothing to read. One unit per line.</div>';return}
   if(id==='pl-file'){$('pl-pick').value='';$('pl-pick').click();return}
