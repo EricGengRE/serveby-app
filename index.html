@@ -218,7 +218,7 @@ body.newpw nav.tabs,body.newpw main,body.newpw footer,body.newpw #p-role,body.ne
 <main><div class="wrap">
   <section id="p-today" role="tabpanel" aria-labelledby="t-today">
     <div class="counts" id="today-counts"></div>
-    <div class="panel"><div class="hd"><h2>Next up</h2><button class="btn" id="calBtn" type="button">Add to calendar</button></div><div class="rows" id="today-rows"></div></div>
+    <div class="panel"><div class="hd"><h2>Next up</h2><div class="btns"><button class="btn" id="calBtn" type="button">Add to calendar</button><button class="btn" id="calSub" type="button">Subscribe</button></div></div><div class="bd" id="calBox" hidden></div><div class="rows" id="today-rows"></div></div>
   </section>
   <section id="p-files" role="tabpanel" aria-labelledby="t-files" hidden>
     <div class="kinds" role="group" aria-label="File type"><button class="btn pri" id="chip-radar">Leases</button><button class="btn" id="chip-seller">Sellers</button><button class="btn" id="chip-buyer">Buyers</button><button class="btn" id="chip-renter">Renters</button><button class="btn" id="chip-investor">Investors</button></div>
@@ -507,6 +507,8 @@ units[5].history=[{d:ago(45),t:'Owner instructed: increase'},{d:ago(30),t:'Owner
 units.push({id:7,side:'tenant',addr:'9 Tannery Row #2204',tenant:'Dana K.',landlord:'not your client',agent:'Priya N.',rent:2250,lastEffective:eff(6),leaseStart:eff(6),termEnd:iso(addDays(fom(6),-1)),exempt:false,email:true,decision:null,stage:'PLANNED',proof:false,log:[],history:[]});
 var sel=1, nextId=8, msg='';
 function view(u){var c=cycle(u,TODAY);if(u.side==='tenant'){c.status='tenant';if(u.termEnd){c.checkIn=addDays(parse(u.termEnd),-120)}else{c.mtm=true;c.checkIn=addDays(c.anniv,-90)}}if(u.closed)c.status='closed';return c}
+function stillAsk(u){return !u.closed&&!!u.termEnd&&!u.mtm&&parse(u.termEnd)<TODAY}
+function stillBox(u){return stillAsk(u)?'<div class="note warn"><b>Term ended '+fmt(parse(u.termEnd)).slice(4)+'.</b> Still renting?<div class="btns" style="margin-top:8px"><button class="btn pri" data-act="mtm">Renting</button><button class="btn" data-act="ended">Ended</button></div></div>':''}
 function hist(u,t){u.history.push({d:iso(TODAY),t:t})}
 function histHtml(u){if(!u.history||!u.history.length)return '';var a=u.history.slice().reverse();
   return '<div><span class="label">Decision history</span><div class="timeline" style="margin-top:6px">'+a.map(function(x,i){return '<div class="tl'+(i?' past':'')+'"><span class="d">'+fmt(parse(x.d)).slice(4)+'</span><span class="t">'+esc(x.t)+(i?'':' <span class="chip acc">Current</span>')+'</span></div>'}).join('')+'</div></div>'}
@@ -521,7 +523,7 @@ function renderRadar(){
   var unproved=cs.filter(function(x){return x.u.stage==='DRAFTED'&&!x.u.proof}).length;
   $('counts').innerHTML='<span class="chip red num">'+(n('missed')+n('red'))+' now</span><span class="chip warn num">'+n('soon')+' due within 30 days</span><span class="chip num">'+unproved+' drafted, no proof</span><span class="chip ok num">'+n('served')+' served and filed</span>';
   $('rows').innerHTML=cs.map(function(x){var L=LABEL[x.c.status];
-    return '<button class="row" data-id="'+x.u.id+'" aria-current="'+(x.u.id===sel)+'"><span class="addr">'+esc(x.u.addr)+'</span><span class="when num small">'+(x.c.status==='closed'?'Closed file':x.c.status==='tenant'?(x.c.mtm?'Month to month · N1 watch ':'Check in by ')+fmt(x.c.checkIn):x.c.status==='served'?'Effective '+fmt(x.c.effective):'Serve by '+fmt(x.c.serveBy))+'</span><span class="small muted">'+esc(x.u.tenant)+' · '+money(x.u.rent)+' · since '+MON[parse(x.u.leaseStart).getUTCMonth()]+' '+parse(x.u.leaseStart).getUTCFullYear()+'</span><span class="when"><span class="chip '+L[1]+'">'+L[0]+'</span></span></button>'}).join('');
+    return '<button class="row" data-id="'+x.u.id+'" aria-current="'+(x.u.id===sel)+'"><span class="addr">'+esc(x.u.addr)+'</span><span class="when num small">'+(x.c.status==='closed'?'Closed file':stillAsk(x.u)?'Still renting?':x.c.status==='tenant'?(x.c.mtm?'Month to month · N1 watch ':'Check in by ')+fmt(x.c.checkIn):x.c.status==='served'?'Effective '+fmt(x.c.effective):'Serve by '+fmt(x.c.serveBy))+'</span><span class="small muted">'+esc(x.u.tenant)+' · '+money(x.u.rent)+' · since '+MON[parse(x.u.leaseStart).getUTCMonth()]+' '+parse(x.u.leaseStart).getUTCFullYear()+'</span><span class="when"><span class="chip '+L[1]+'">'+L[0]+'</span></span></button>'}).join('');
   renderDetail();renderOffice();if(window.SBrefresh)window.SBrefresh();
 }
 function renderDetail(){
@@ -533,6 +535,7 @@ function renderDetail(){
     .filter(function(r){return r[0]}).sort(function(a,b){return a[0]-b[0]});
   var stages=['PLANNED','DRAFTED','SERVED'], si=stages.indexOf(u.stage);
   var h='<div class="hd"><div><h2>'+esc(u.addr)+'</h2><span class="small muted">'+esc(u.tenant)+((window.SBROLE==='landlord')?'':' · owner '+esc(u.landlord)+' · agent '+esc(u.agent))+'</span></div><span class="chip '+L[1]+'">'+L[0]+'</span></div><div class="bd">';
+  h+=stillBox(u);
   if(c.missed&&u.decision!=='HOLD') h+='<div class="note red">Missed the '+fmt(c.anniv).slice(4)+' window. Earliest increase now '+fmt(c.effective).slice(4)+'.'+(c.forgoneDollars?' About '+money(c.forgoneDollars)+' lost.':'')+'</div>';
   var quiet=c.left>120&&u.stage==='PLANNED'&&u.decision!=='HOLD'&&!c.missed;
   var nx=(u.stage==='SERVED'&&u.proof)?['Nothing to do. The new rent takes effect '+fmt(c.effective).slice(4)+'.','']:u.decision==='HOLD'?['On hold this year','Re-check the market on '+fmt(c.review).slice(4)]:u.stage==='DRAFTED'?['Prepare the N1, serve it, then upload the served copy','Serve by '+fmt(c.serveBy)+'. This app does not create or send the notice.']:quiet?['Nothing due yet','Rent increase dates open '+fmt(addDays(c.serveBy,-120)).slice(4)+', 120 days before the serve-by date']:[((window.SBROLE==='landlord')?'Decide: increase or hold':'Get the owner\'s decision: increase or hold'),'Review by '+fmt(c.review).slice(4)+'. Serve by '+fmt(c.serveBy)];
@@ -552,7 +555,7 @@ function renderDetail(){
   }
   h+=msgHtml(u,c);
   h+='<details class="more"'+(openLL?' open':'')+'><summary>Details and dates</summary><div class="bd2">';
-  h+='<div class="kv"><div><span class="label">Current rent</span><b class="num">'+money(u.rent)+'</b></div><div><span class="label">Lease started</span><b class="num">'+fmt(parse(u.leaseStart)).slice(4)+'</b><span class="small muted">Rent last set '+fmt(parse(u.rentSince||u.lastEffective)).slice(4)+'</span></div><div><span class="label">Rent control</span><b>'+(c.capped?'Capped at guideline':'Exempt')+'</b><span class="small muted">'+(u.exempt==null?'Not confirmed yet':u.exempt?'Any amount, 90 days\' notice':'Guideline only')+'</span></div><div><span class="label">Email service</span><b>'+(u.email?'Tenant consented':'No consent')+'</b><span class="small muted">'+(u.email?'N1 can go by email':'Serve by hand or mail')+'</span></div></div>';
+  h+='<div class="kv"><div><span class="label">Current rent</span><b class="num">'+money(u.rent)+'</b></div><div><span class="label">Lease started</span><b class="num">'+fmt(parse(u.leaseStart)).slice(4)+'</b><span class="small muted">'+(u.mtm?'Month to month · ':'')+'Rent last set '+fmt(parse(u.rentSince||u.lastEffective)).slice(4)+'</span></div><div><span class="label">Rent control</span><b>'+(c.capped?'Capped at guideline':'Exempt')+'</b><span class="small muted">'+(u.exempt==null?'Not confirmed yet':u.exempt?'Any amount, 90 days\' notice':'Guideline only')+'</span></div><div><span class="label">Email service</span><b>'+(u.email?'Tenant consented':'No consent')+'</b><span class="small muted">'+(u.email?'N1 can go by email':'Serve by hand or mail')+'</span></div></div>';
   h+='<div><span class="label">Notice status</span><div class="gate" style="margin-top:6px">'+stages.map(function(s,i){return '<span class="step '+(i<si||(s==='SERVED'&&u.proof)?'done':i===si?'on':'')+'">'+s+'</span>'}).join('<span class="muted">›</span>')+'</div></div>';
   h+='<div class="timeline">'+tl.map(function(r){return '<div class="tl'+(r[3]?' hard':'')+(r[0]<TODAY?' past':'')+'"><span class="d">'+fmt(r[0]).slice(4)+'</span><span class="t">'+r[1]+'<small>'+r[2]+'</small></span></div>'}).join('')+'</div>';
   if(be) h+='<div><span class="label">Should the rent go up?</span><div class="kv" style="margin-top:6px"><div><b class="num">'+money(be.gain)+'</b><span class="small muted">Year-one gain</span></div><div><b class="num">'+money(be.cost)+'</b><span class="small muted">Cost if the tenant leaves</span></div><div><b class="num">'+be.pct+'%</b><span class="small muted">Break-even chance of a move</span></div></div></div>';
@@ -588,7 +591,7 @@ function msgHtml(u,c){var k=msgKinds(u,c);if(!k.length)return '';
 function renderTenant(u,c){if(!u.termEnd){var hm='<div class="hd"><div><h2>'+esc(u.addr)+'</h2><span class="small muted">'+esc(u.tenant)+' · agent '+esc(u.agent)+'</span></div><span class="chip">Tenant-side file</span></div><div class="bd">';hm+='<div class="note">Tenant side. Month to month. No notice is yours to serve.</div>';hm+='<div class="nextbox"><span class="label">Do this next</span><b>Ask your client whether a landlord N1 arrived</b><span class="small muted">By '+fmt(c.checkIn)+'</span></div>';hm+='<div class="kv"><div><span class="label">Current rent</span><b class="num">'+money(u.rent)+'</b></div><div><span class="label">Lease started</span><b class="num">'+fmt(parse(u.leaseStart)).slice(4)+'</b></div><div><span class="label">Term</span><b>Month to month</b></div></div>';hm+='<div class="timeline"><div class="tl"><span class="d">'+fmt(c.checkIn).slice(4)+'</span><span class="t">Landlord\'s N1 must reach your client by<small>For an increase on '+fmt(c.anniv).slice(4)+'. A later notice means a later increase.</small></span></div></div>';hm+=msgHtml(u,c)+tenantExtras(u)+histHtml(u)+'</div>';$('detail').innerHTML=hm;return}var end=parse(u.termEnd);
   var tl=[[c.checkIn,'Lease-end conversation','120 days before term end'],[addDays(c.anniv,-90),'Landlord\'s N1 must reach your client by','After this, no increase on the anniversary'],[addDays(end,-60),'Last day for your client\'s N9','60 days before term end',1],[end,'Term ends','Month to month if nothing is signed']].sort(function(a,b){return a[0]-b[0]});
   var h='<div class="hd"><div><h2>'+esc(u.addr)+'</h2><span class="small muted">'+esc(u.tenant)+' · agent '+esc(u.agent)+'</span></div><span class="chip">Tenant-side file</span></div><div class="bd">';
-  h+='<div class="note">Tenant side. No notice is yours to serve.</div>';
+  h+=stillBox(u)+'<div class="note">Tenant side. No notice is yours to serve.</div>';
   h+='<div class="nextbox"><span class="label">Do this next</span><b>Lease-end conversation with your client</b><span class="small muted">By '+fmt(c.checkIn)+'</span></div>';
   h+='<div class="kv"><div><span class="label">Current rent</span><b class="num">'+money(u.rent)+'</b></div><div><span class="label">Lease started</span><b class="num">'+fmt(parse(u.leaseStart)).slice(4)+'</b></div><div><span class="label">Term ends</span><b class="num">'+fmt(end).slice(4)+'</b></div></div>';
   h+='<div class="timeline">'+tl.map(function(r){return '<div class="tl'+(r[3]?' hard':'')+(r[0]<TODAY?' past':'')+'"><span class="d">'+fmt(r[0]).slice(4)+'</span><span class="t">'+r[1]+'<small>'+r[2]+'</small></span></div>'}).join('')+'</div>';
@@ -637,6 +640,8 @@ $('detail').addEventListener('click',function(e){var b=e.target.closest('[data-a
   if(a==='draft'){u.decision='INCREASE';u.stage='DRAFTED';hist(u,'Owner instructed: increase. N1 drafted')}
   else if(a==='hold'){u.decision='HOLD';hist(u,'Owner decided: hold this year')}
   else if(a==='plan'){u.decision=null;u.stage='PLANNED';hist(u,'Decision reopened')}
+  else if(a==='mtm'){u.mtm=true;if(u.side==='tenant'){u.termWas=u.termEnd;u.termEnd=null}hist(u,'Still renting. Month to month')}
+  else if(a==='ended'){u.closed=true;hist(u,'Tenancy ended. File closed')}
   else if(a==='say'){msg='Still open. Attach the served copy to close it.'}
   else if(a==='file'){$('fileForm').hidden=false;return}
   else if(a==='save'){var c=cycle(u,TODAY),m=$('f-method').value,sd=$('f-date').value?parse($('f-date').value):TODAY,dd=m==='Mail'?addDays(sd,5):sd;
@@ -647,7 +652,7 @@ $('detail').addEventListener('click',function(e){var b=e.target.closest('[data-a
   if(JSON.stringify(u)!==before)(undoLL[u.id]=undoLL[u.id]||[]).push(before);
   renderRadar()});
 $('detail').addEventListener('toggle',function(e){if(e.target.classList&&e.target.classList.contains('more'))openLL=e.target.open},true);
-$('addBtn').addEventListener('click',function(){var f=$('addForm');f.hidden=!f.hidden;if(!f.hidden){f.innerHTML='<form class="grid" id="newUnit"><label>Address<input id="n-addr" required></label><label>Monthly rent<input id="n-rent" type="number" min="1" step="0.01" required></label><label>Lease started<input id="n-start" type="date" required></label></form><details class="more" style="margin-top:10px"><summary>More</summary><div class="bd2"><div class="grid"><label>Client type<select id="n-side"><option value="landlord">Landlord</option><option value="tenant">Tenant</option></select></label><label>Tenant<input id="n-tenant"></label><label>Term ends<input id="n-end" type="date"></label><label>Last increase<input id="n-eff" type="date"></label><label>Rent control<select id="n-exempt"><option value="n">Controlled</option><option value="y">Exempt (after Nov 15, 2018)</option><option value="">Not sure</option></select></label><label>Email notices agreed<select id="n-email"><option value="">No</option><option value="y">Yes</option></select></label></div></div></details><div class="btns" style="margin-top:10px"><button class="btn pri" id="n-save">Add</button><button class="btn" id="pl-open" type="button">Paste a list</button><button class="btn" id="pl-file" type="button">Add from files</button><button class="btn" id="fold-connect" type="button" hidden>Connect folder</button><input type="file" id="pl-pick" accept=".pdf,.csv,.tsv,.txt,application/pdf,text/csv,text/plain" multiple hidden></div><div id="pl-status" class="small muted" style="margin-top:6px" aria-live="polite"></div><div id="pl-box" hidden style="margin-top:10px"><label class="small muted" for="pl-text">One unit per line: address, rent, start date</label><textarea id="pl-text" rows="5" style="width:100%;font:inherit;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:4px"></textarea><div class="btns" style="margin-top:6px"><button class="btn" id="pl-read" type="button">Preview</button></div></div><div id="pl-out"></div>';var fc=$('fold-connect');if(fc)fc.hidden=!foldOk()||!!fold.h;if(!foldOk()&&window.innerWidth>860)$('pl-status').textContent='Connect folder: open ServeBy in Chrome or Edge.'}});
+$('addBtn').addEventListener('click',function(){var f=$('addForm');f.hidden=!f.hidden;if(!f.hidden){f.innerHTML='<form class="grid" id="newUnit"><label>Address<input id="n-addr" required></label><label>Monthly rent<input id="n-rent" type="number" min="1" step="0.01" required></label><label>Lease started<input id="n-start" type="date" required></label></form><details class="more" style="margin-top:10px"><summary>More</summary><div class="bd2"><div class="grid"><label>Client type<select id="n-side"><option value="landlord">Landlord</option><option value="tenant">Tenant</option></select></label><label>Tenant<input id="n-tenant"></label><label>Term ends<input id="n-end" type="date"></label><label>Last increase<input id="n-eff" type="date"></label><label>Rent control<select id="n-exempt"><option value="n">Controlled</option><option value="y">Exempt (after Nov 15, 2018)</option><option value="">Not sure</option></select></label><label>Email notices agreed<select id="n-email"><option value="">No</option><option value="y">Yes</option></select></label></div></div></details><div class="btns" style="margin-top:10px"><button class="btn pri" id="n-save">Add</button><button class="btn" id="pl-open" type="button">Paste a list</button><button class="btn" id="pl-file" type="button">Add from files</button><button class="btn" id="fold-connect" type="button" hidden>Connect folder</button><input type="file" id="pl-pick" accept=".pdf,.csv,.tsv,.txt,application/pdf,text/csv,text/plain" multiple hidden></div><div id="pl-status" class="small muted" style="margin-top:6px" aria-live="polite"></div><div id="pl-box" hidden style="margin-top:10px"><label class="small muted" for="pl-text">One unit per line: address, rent, start date</label><textarea id="pl-text" rows="5" style="width:100%;font:inherit;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:4px"></textarea><div class="btns" style="margin-top:6px"><button class="btn" id="pl-read" type="button">Preview</button></div></div><div id="pl-out"></div>';var fc=$('fold-connect');if(fc)fc.hidden=!foldOk()||!!fold.h;if(!foldOk()&&window.innerWidth>860)$('pl-status').textContent='Connect folder: Chrome or Edge on a computer.'}});
 function mkUnit(o){var side=o.side||'landlord';return {id:nextId++,addr:o.addr,tenant:o.tenant||'Tenant',landlord:'You',agent:'You',rent:+o.rent,leaseStart:o.start,lastEffective:o.eff||o.start,side:side,history:[],termEnd:o.end||(side==='tenant'?iso(addDays(addMonths(parse(o.start),12),-1)):null),exempt:o.exempt,email:!!o.email,decision:null,stage:'PLANNED',proof:false,log:[]}}
 /* Paste a list: one unit per line, cells split by tab or comma. */
 var PLM={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
@@ -755,13 +760,13 @@ $('dealGo').addEventListener('click',buildDeal);
 /* Tabs */
 var tabs=[].slice.call(document.querySelectorAll('.tab'));
 tabs.forEach(function(t){t.addEventListener('click',function(){tabs.forEach(function(x){var on=x===t;x.setAttribute('aria-selected',on);$(x.getAttribute('aria-controls')).hidden=!on})})});
-window.SB={cur:function(){return sel},units:units,view:view,TODAY:TODAY,esc:esc,money:money,fom:fom,open:function(id){sel=id;msg='';renderRadar()},bump:function(){nextId=Math.max.apply(null,units.map(function(u){return u.id}).concat([0]))+1;undoLL={}}};
+window.SB={stillAsk:stillAsk,hi:hi,cur:function(){return sel},units:units,view:view,TODAY:TODAY,esc:esc,money:money,fom:fom,open:function(id){sel=id;msg='';renderRadar()},bump:function(){nextId=Math.max.apply(null,units.map(function(u){return u.id}).concat([0]))+1;undoLL={}}};
 syncDeal();renderRadar();buildDeal();
 })();
 </script>
 <script>
 (function(){
-var S=window.SB,T=S.TODAY,esc=S.esc,money=S.money;
+var S=window.SB,T=S.TODAY,esc=S.esc,money=S.money;var stillAsk=S.stillAsk,hi=S.hi;
 function $(i){return document.getElementById(i)}
 function d(n){return iso(addDays(T,n))}
 function f4(x){return fmt(parse(x)).slice(4)}
@@ -839,6 +844,7 @@ function deadlines(f){var o=[],st=stage(f),x;if(f.closed)return o;if(f.kind==='r
   return o.sort(function(a,b){return (parse(a.d)-parse(b.d))||((b.hard||0)-(a.hard||0))})}
 function llDeadlines(u){return llDl0(u).sort(function(a,b){return parse(a.d)-parse(b.d)})}
 function llDl0(u){var c=S.view(u),o=[];if(u.closed)return o;
+  if(stillAsk(u)){o.push({d:iso(T),t:'Still renting?',q:1});if(u.side==='tenant')return o}
   if(u.side==='tenant'){var an=addMonths(parse(u.leaseStart),12);while(an<T)an=addMonths(an,12);o.push({d:iso(an),t:'Check the landlord paid interest on the last-month deposit'})}
   if(u.side==='tenant'&&!u.termEnd){o.push({d:iso(c.checkIn),t:'Ask your client whether a landlord N1 arrived'});return o}
   if(u.side==='tenant'){o.push({d:iso(c.checkIn),t:'Lease-end conversation with your client'},{d:iso(addDays(parse(u.termEnd),-60)),t:'Last day for your client\'s N9',hard:1});return o}
@@ -886,7 +892,7 @@ function renderSeller(){listRows('seller');var f=cur('seller');if(!f){$('detail-
   m+='<p class="small muted" style="margin-top:6px">'+(f.share?'Seller directed: share terms. Never share who offered.':'Share the number only.')+'</p>';
   m+='<form class="grid" style="margin-top:10px"><label>New written offer from<input id="so-from" placeholder="Buyer via brokerage"></label><label>Irrevocable until<input type="date" id="so-irr" value="'+d(1)+'"></label></form><div class="btns" style="margin-top:8px"><button class="btn" data-act="addoffer">Log the offer</button></div></div>';
   m+=dealCard(f)+'<div><span class="label">All dates</span><div style="margin-top:6px">'+tl(deadlines(f))+'</div></div>';
-  $('detail-seller').innerHTML=h+more('seller','Checklist and dates',m)+'</div>'}
+  $('detail-seller').innerHTML=h+fmsgHtml(f)+more('seller','Checklist and dates',m)+'</div>'}
 function actSeller(a,arg,file){var f=cur('seller');msg.seller='';
   if(a==='undo'){if(undo[f.id]&&undo[f.id].length)restore(f,undo[f.id].pop());lastRender=Date.now();renderSeller();refresh();return}
   var before=snap(f);
@@ -920,7 +926,7 @@ function renderBuyer(){listRows('buyer');var f=cur('buyer');if(!f){$('detail-buy
   if(f.offers.length)m+='<div class="scroll" style="margin-top:8px"><table><thead><tr><th>Property</th><th>Sent</th><th>Expires</th><th>Status</th><th></th></tr></thead><tbody>'+f.offers.map(function(o){return '<tr><td>'+esc(o.from)+'</td><td class="num">'+f4(o.received)+'</td><td class="num">'+f4(o.irrevocable)+'</td><td><span class="chip '+(o.status==='open'?'acc':o.status==='accepted'?'ok':'')+'">'+(o.status==='open'?'Open':o.status==='accepted'?'Accepted':'Not accepted')+'</span></td><td>'+(o.status==='open'?'<button class="btn" data-act="acc" data-arg="'+o.id+'">Accepted</button> <button class="btn" data-act="rej" data-arg="'+o.id+'">Not accepted</button>':'')+'</td></tr>'}).join('')+'</tbody></table></div>';
   m+='<form class="grid" style="margin-top:10px"><label>Offer on (address)<input id="bo-from"></label><label>Irrevocable until<input type="date" id="bo-irr" value="'+d(1)+'"></label></form><div class="btns" style="margin-top:8px"><button class="btn" data-act="addoffer">Log the offer</button></div></div>';
   m+=buyerFinance(f)+dealCard(f)+buyerConds(f)+'<div><span class="label">All dates</span><div style="margin-top:6px">'+tl(deadlines(f))+'</div></div>';
-  $('detail-buyer').innerHTML=h+more('buyer','Checklist and dates',m)+'</div>'}
+  $('detail-buyer').innerHTML=h+fmsgHtml(f)+more('buyer','Checklist and dates',m)+'</div>'}
 function actBuyer(a,arg,file){var f=cur('buyer');msg.buyer='';
   if(a==='undo'){if(undo[f.id]&&undo[f.id].length)restore(f,undo[f.id].pop());lastRender=Date.now();renderBuyer();refresh();return}
   var before=snap(f);
@@ -954,7 +960,7 @@ function renderInvestor(){listRows('investor');var f=cur('investor');if(!f){$('d
     if(f.notice)m+='<div class="note ok" style="margin-top:8px">Notice given '+f4(f.notice.given)+'. Move-out '+f4(f.notice.ends)+'. '+money(f.rent)+' due by then.</div>';
     else m+='<form class="grid" style="margin-top:10px"><label>Notice given on<input type="date" id="in-date" value="'+iso(T)+'"></label></form><div class="btns" style="margin-top:8px"><button class="btn pri" data-act="notice">Record the notice</button></div>';}
   m+='</div><div><span class="label">All dates</span><div style="margin-top:6px">'+tl(deadlines(f))+'</div></div>';
-  $('detail-investor').innerHTML=h+more('investor','Details and dates',m)+'</div>'}
+  $('detail-investor').innerHTML=h+fmsgHtml(f)+more('investor','Details and dates',m)+'</div>'}
 function actInvestor(a,arg){var f=cur('investor');msg.investor='';
   if(a==='undo'){if(undo[f.id]&&undo[f.id].length)restore(f,undo[f.id].pop());lastRender=Date.now();renderInvestor();refresh();return}
   var before=snap(f);
@@ -1029,7 +1035,7 @@ function renderRenter(){listRows('renter');var f=cur('renter');if(!f){$('detail-
     m+='<form class="grid" style="margin-top:10px"><label>Move-in date<input type="date" id="rd-mi" value="'+x.moveIn+'"></label><label>Monthly rent<input type="number" id="rd-rent" min="1" step="0.01" value="'+(x.rent||'')+'"></label></form><div class="btns" style="margin-top:8px"><button class="btn" data-act="rdates">Save from the signed lease</button></div>';
     m+='<div style="margin-top:10px"><span class="label">Move-in checklist</span><div class="timeline" style="margin-top:6px">'+MOVEIN.map(function(i){return '<button class="tick'+(x.ck[i[0]]?' on':'')+'" data-act="mtog" data-arg="'+i[0]+'"><span class="bx"></span><span>'+i[1]+'<small>'+(i[3]?i[3]+'. ':'')+'By '+f4(iso(addDays(parse(x.moveIn),i[2])))+'</small></span></button>'}).join('')+'</div></div></div>'}
   m+='<div><span class="label">All dates</span><div style="margin-top:6px">'+tl(deadlines(f))+'</div></div>';
-  $('detail-renter').innerHTML=h+more('renter','Checklist and dates',m)+'</div>'}
+  $('detail-renter').innerHTML=h+fmsgHtml(f)+more('renter','Checklist and dates',m)+'</div>'}
 function actRenter(a,arg,file){var f=cur('renter');msg.renter='';
   if(a==='undo'){if(undo[f.id]&&undo[f.id].length)restore(f,undo[f.id].pop());lastRender=Date.now();renderRenter();refresh();return}
   var before=snap(f),x=f.deal,o=f.offers.filter(function(y){return String(y.id)===String(arg)})[0];
@@ -1070,6 +1076,44 @@ function renderOffice(){var by={};fileNexts().forEach(function(x){var a=by[x.age
 function refresh(){renderToday();renderNotes();renderOffice();manageAll(false)}
 window.SBrefresh=refresh;
 
+/* Ready-to-send messages for deal files. Text only: nothing is sent by the app. */
+var fmOpen=null,MOVEIN_M={insurance:'Tenant insurance, with proof to the landlord',hydro:'Hydro and utilities in your name from move-in day',reg:'Register with building management',elevator:'Book the elevator',keys:'Key pickup'};
+function soon(x,n){return !!x&&parse(x)>=T&&parse(x)<=addDays(T,n)}
+function fmsgKinds(f){var k=[],x=f.deal;if(f.closed)return k;
+  if(f.kind==='seller'||f.kind==='buyer'){
+    if(x){var firm=!x.condDate||x.condDone;if(f.kind==='buyer'&&!x.depositProof)k.push(['dep','Client: deposit']);if(!firm)k.push(['cond','Client: conditions']);if(firm&&parse(x.closing)>=T)k.push(['close','Client: closing'])}
+    else if(f.kind==='seller'){if(!f.consent.given)k.push(['consent','Client: consent to advertise']);if(soon(f.listExpiry,30))k.push(['listexp','Client: listing expiry'])}
+    else{if(openOffers(f).length)k.push(['offer','Client: offer status']);if(soon(f.repExpiry,30))k.push(['repexp','Client: agreement expiry'])}}
+  else if(f.kind==='renter'){if(x&&!x.movedIn)k.push(['movein','Client: move-in list']);if(!x&&f.curEnd&&!f.n9)k.push(['n9','Client: N9 date']);if(!x&&soon(f.repExpiry,30))k.push(['repexp','Client: agreement expiry'])}
+  else if(f.kind==='investor'){if(f.closing&&parse(f.closing)>=T)k.push(['preclose','Client: before closing'])}
+  return k}
+function fmsgText(f,kind){var x=f.deal,a=f.addr,cn=String(f.client||'').replace(/\s*\(.*\)\s*$/,''),h=(/^the\b|family|\band\b|&/i.test(cn)?'Hi,':hi(cn))+'\n\n',end='\n\nThanks,\n',s='',b='';
+  if(kind==='dep'){s='Deposit for '+a;b='The deposit for '+a+' is due '+f4(x.depositDue)+'.\n\nIt goes to the deposit holder named in the agreement, by bank draft or wire. Once it is paid, please send me a photo of the receipt so I can file proof.'}
+  else if(kind==='cond'){s='Conditions on '+a;
+    if(f.kind==='buyer'){var op=(x.conds||[]).filter(function(c){return !c.done});b='Your conditions on '+a+' run until '+f4(x.condDate)+'.\n\n'+(op.length?op.map(function(c){return '- '+c.t+': by '+f4(c.d)}).join('\n')+'\n\n':'')+'Please tell me where '+(op.length===1?'it stands':'each one stands')+' before then. To go ahead, the signed waiver or notice has to be delivered before the deadline.'}
+    else b='The buyer has until '+f4(x.condDate)+' to waive or fulfil the conditions on '+a+'.\n\nI will call you as soon as I hear.'}
+  else if(kind==='close'){var c=parse(x.closing);s='Closing for '+a;
+    b='Closing for '+a+' is '+f4(x.closing)+'.\n\nBefore then:\n- Check your lawyer has everything by '+f4(iso(addDays(c,-14)))+'.\n'+(f.kind==='buyer'?'- Final walkthrough: about '+f4(iso(addDays(c,-2)))+'. I will confirm the time.\n- Home insurance in place for closing day.\n':'- The buyer visits about '+f4(iso(addDays(c,-2)))+'. I will confirm the time.\n- Leave all keys, fobs and remotes as the agreement says.\n')+'- Keys are released through the lawyers on closing day.'}
+  else if(kind==='consent'){s='Consent to advertise '+a;b='Before I advertise '+a+', I need your written consent, with a start date and an end date.\n\nI will send the form for signature. Nothing that identifies the property goes out until it is signed.'}
+  else if(kind==='listexp'){s='Listing agreement for '+a;b='The listing agreement for '+a+' ends on '+f4(f.listExpiry)+'.\n\nCan we talk this week about what you would like to do next?'}
+  else if(kind==='repexp'){s='Our representation agreement';b='Our representation agreement ends on '+f4(f.repExpiry)+'.\n\nTo keep working together after that, we need to sign a new one. Can we talk this week?'}
+  else if(kind==='offer'){var oo=openOffers(f);s='Your offer';b=oo.map(function(o){return 'Your offer on '+o.from+' is open until '+f4(o.irrevocable)+'.'}).join('\n')+'\n\nI will call you as soon as I hear.'}
+  else if(kind==='movein'){var mi=parse(x.moveIn),todo=MOVEIN.filter(function(m){return !x.ck[m[0]]});s='Move-in at '+a;
+    b='Move-in at '+a+' is '+f4(x.moveIn)+'.\n\n'+(todo.length?'Still to do:\n'+todo.map(function(m){return '- '+MOVEIN_M[m[0]]+': by '+f4(iso(addDays(mi,m[2])))}).join('\n')+'\n\nSend me a note as each one is done.':'Everything on the move-in list is done. See you on the day.')}
+  else if(kind==='n9'){var e=parse(f.curEnd);s='Notice to your current landlord';b='Your current lease ends on '+f4(f.curEnd)+'.\n\nTo leave then, your landlord needs written notice (Form N9) at least 60 days before, by '+f4(iso(addDays(e,-60)))+'. The last day has to be the last day of a rental period.\n\nTell me before you send it, so the dates line up with the new place.'}
+  else if(kind==='preclose'){var need=PRECLOSE.filter(function(i){return !has(f,i[0])});s='Before closing, '+a;
+    b='Closing for '+a+' is '+f4(f.closing)+'. The tenancy continues after the sale.\n\n'+(need.length?'Still needed for the file:\n'+need.map(function(i){return '- '+i[1]}).join('\n'):'Everything for the tenancy file is in.')}
+  return {s:s,b:h+b+end}}
+function fmsgHtml(f){var k=fmsgKinds(f);if(!k.length)return '';var st='width:100%;font:inherit;padding:8px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px',on=fmOpen&&fmOpen.id===f.id&&k.some(function(y){return y[0]===fmOpen.k});
+  var h='<div class="msgs"><span class="label">Messages</span><div class="btns" style="margin-top:6px">'+k.map(function(y){return '<button class="btn'+(on&&fmOpen.k===y[0]?' pri':'')+'" data-act="fmsg" data-arg="'+y[0]+'">'+y[1]+'</button>'}).join('')+'</div>';
+  if(on){var m=fmsgText(f,fmOpen.k);h+='<input id="fmsg-subj-'+f.kind+'" aria-label="Subject" value="'+esc(m.s)+'" style="'+st+';margin-top:8px"><textarea id="fmsg-body-'+f.kind+'" aria-label="Message" rows="11" style="'+st+';margin-top:6px">'+esc(m.b)+'</textarea><div class="btns" style="margin-top:6px"><button class="btn pri" data-act="fmsgcopy">Copy</button><button class="btn" data-act="fmsgmail">Open in mail</button></div><div id="fmsg-note-'+f.kind+'" class="small muted" style="margin-top:4px" aria-live="polite"></div>'}
+  return h+'</div>'}
+function fmsgAct(a,arg,kind,render){var f=cur(kind);if(!f)return;
+  if(a==='fmsg'){fmOpen=(fmOpen&&fmOpen.id===f.id&&fmOpen.k===arg)?null:{id:f.id,k:arg};render();return}
+  var tx=$('fmsg-body-'+kind),nt=$('fmsg-note-'+kind);if(!tx)return;
+  if(a==='fmsgcopy'){var done=function(){nt.textContent='Copied'},sel0=function(){tx.focus();tx.select();try{document.execCommand('copy');done()}catch(er){nt.textContent='Select the text and copy'}};
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(tx.value).then(done,sel0);else sel0();return}
+  if(a==='fmsgmail'){var to=(f.contact&&f.contact.email)||'';location.href='mailto:'+to+'?subject='+encodeURIComponent($('fmsg-subj-'+kind).value)+'&body='+encodeURIComponent(tx.value)}}
 /* ---- files tab: client-type filter ---- */
 var SUBS=['radar','seller','buyer','renter','investor'],shown='radar';
 function showKind(k,adding){shown=k;SUBS.forEach(function(s){$('p-'+s).hidden=adding||s!==k;var c=$('chip-'+s);if(c&&c.className!==undefined)c.className='btn'+(s===k&&!adding?' pri':'')});$('p-deal').hidden=!adding}
@@ -1080,7 +1124,7 @@ $('today-rows').addEventListener('click',function(e){var r=e.target.closest('.ro
   if(t&&t.click)t.click();if(window.scrollTo)window.scrollTo(0,0)});
 [['seller',renderSeller,actSeller],['buyer',renderBuyer,actBuyer],['renter',renderRenter,actRenter],['investor',renderInvestor,actInvestor]].forEach(function(x){
   $('rows-'+x[0]).addEventListener('click',function(e){var r=e.target.closest('.row');if(!r)return;sel[x[0]]=+r.dataset.id;msg[x[0]]='';x[1]()});
-  $('detail-'+x[0]).addEventListener('click',function(e){var b=e.target.closest('[data-act]');if(!b)return;e.preventDefault();if(b.closest('.nextbox')&&Date.now()-lastRender<700)return;run(x[2],b.dataset.act,b.dataset.arg,x[0])});
+  $('detail-'+x[0]).addEventListener('click',function(e){var b=e.target.closest('[data-act]');if(!b)return;e.preventDefault();if(/^fmsg/.test(b.dataset.act)){fmsgAct(b.dataset.act,b.dataset.arg,x[0],x[1]);return}if(b.closest('.nextbox')&&Date.now()-lastRender<700)return;run(x[2],b.dataset.act,b.dataset.arg,x[0])});
   $('detail-'+x[0]).addEventListener('toggle',function(e){if(e.target.classList&&e.target.classList.contains('more'))open[x[0]]=e.target.open},true);
   x[1]()});
 /* ---- add a file (every client type) ---- */
@@ -1207,9 +1251,9 @@ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.c
   if(a==='delyes'){mDel[kind]=false;if(kind==='radar'){var i=S.units.indexOf(r);if(i>=0)S.units.splice(i,1);S.open(S.units[0]?S.units[0].id:0)}else{var j=files.indexOf(r);if(j>=0)files.splice(j,1);var f=files.filter(function(x){return x.kind===kind})[0];sel[kind]=f?f.id:0;rerender(kind)}manageAll(true)}});
 if(window.MutationObserver)Object.keys(DET).forEach(function(k){var el=$(DET[k]);if(el)new MutationObserver(function(){if(!el.querySelector('.manage'))manageOne(k,true)}).observe(el,{childList:true})});
 window.SBio={exportAll:exportAll,importAll:importAll};
-window.SBdue=function(){var o=[],lim=iso(addDays(T,120)),ll=(window.SBROLE==='landlord');function put(x,w){if(x&&x.d&&x.d<=lim)o.push({d:x.d,t:String(x.t||'').replace(/<[^>]+>/g,'').slice(0,120),w:String(w||'').slice(0,80),h:x.hard?1:0})}
-  S.units.forEach(function(u){if(u.closed||(ll&&u.side==='tenant'))return;llDeadlines(u).forEach(function(x){put(x,u.addr)})});
-  if(!ll)files.forEach(function(f){if(f.closed)return;deadlines(f).forEach(function(x){put(x,f.addr)})});
+window.SBdue=function(){var o=[],lim=iso(addDays(T,120)),ll=(window.SBROLE==='landlord');function put(x,w,k,i){if(x&&x.d&&x.d<=lim){var e={d:x.d,t:String(x.t||'').replace(/<[^>]+>/g,'').slice(0,120),w:String(w||'').slice(0,80),h:x.hard?1:0,k:k,i:String(i)};if(x.a&&!x.p&&x.a!=='opn'){e.a=x.a;if(x.arg!=null)e.g=String(x.arg)}o.push(e)}}
+  S.units.forEach(function(u){if(u.closed||(ll&&u.side==='tenant'))return;llDeadlines(u).forEach(function(x){if(!x.q)put(x,u.addr,'u',u.id)})});
+  if(!ll)files.forEach(function(f){if(f.closed)return;deadlines(f).forEach(function(x){put(x,f.addr,f.kind,f.id)})});
   o.sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:0});return o.slice(0,200)};
 window.SBics=function(){var L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//ServeBy//Dates//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:ServeBy'],now=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
   function e(s){return String(s).replace(/\\/g,'\\\\').replace(/([,;])/g,'\\$1').replace(/\r?\n/g,' ')}
@@ -1223,6 +1267,15 @@ window.SBics=function(){var L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//ServeB
 (function(){var cb=$('calBtn');if(!cb)return;cb.addEventListener('click',function(){var c=window.SBics();if(!c.n){cb.textContent='Nothing to add';setTimeout(function(){cb.textContent='Add to calendar'},1800);return}
   try{var bl=new Blob([c.text],{type:'text/calendar'}),u=URL.createObjectURL(bl),a=document.createElement('a');a.href=u;a.download='serveby-dates.ics';document.body.appendChild(a);a.click();document.body.removeChild(a);cb.textContent=c.n+(c.n===1?' date':' dates')+' saved';setTimeout(function(){cb.textContent='Add to calendar'},2500)}catch(er){cb.textContent='Not available here'}})})();
 showKind('radar',false);refresh();
+window.SBgo=function(k,id,a,arg){var t=$('t-files'),ok=false;id=+id;
+  if(k==='u'){if(S.units.some(function(x){return x.id===id})){S.open(id);showKind('radar',false);ok=true}}
+  else if(!(window.SBROLE==='landlord')){var f=files.filter(function(x){return x.id===id&&x.kind===k})[0],R={seller:renderSeller,buyer:renderBuyer,renter:renderRenter,investor:renderInvestor}[k],A={seller:actSeller,buyer:actBuyer,renter:actRenter,investor:actInvestor}[k];
+    if(f&&R){sel[k]=id;msg[k]='';ok=true;
+      if(a&&!f.closed){var hit=deadlines(f).filter(function(x){return x.a===a&&String(x.arg==null?'':x.arg)===String(arg||'')&&!x.p})[0];
+        if(hit){A(a,hit.arg);msg[k]='Done: '+esc(hit.t)+'.'}else msg[k]='Already done, or needs a file. Nothing changed.'}
+      R();showKind(k,false)}}
+  if(!ok)return false;if(t&&t.click)t.click();
+  setTimeout(function(){[].forEach.call(document.querySelectorAll('.sub>.split'),function(sp){if(!sp.parentNode.hidden)sp.classList.add('showdetail')});window.scrollTo(0,0)},0);return true};
 window.SBtest={files:files,deadlines:deadlines,ownUse:ownUse,actSeller:actSeller,actBuyer:actBuyer,actRenter:actRenter,actInvestor:actInvestor,sel:sel,msg:msg,fileNexts:fileNexts,stage:stage,showKind:showKind};
 })();
 
@@ -1285,6 +1338,7 @@ window.SBPAY={agent:'https://buy.stripe.com/test_fZufZhdJZ6AH3Wg7OSgw000',landlo
       reset:function(e){return sb.auth.resetPasswordForEmail(e,{redirectTo:here}).then(function(r){if(r.error)fail(r.error)})},
       setPassword:function(p){return sb.auth.updateUser({password:p}).then(function(r){if(r.error)fail(r.error)})},
       onRecovery:function(cb){recCb=cb;if(recHit)cb()},
+      calLink:function(reset){return sb.rpc('serveby_cal_link',{p_reset:!!reset}).then(function(r){if(r.error||!r.data)fail(r.error||{message:'none'});return cfg.url.replace(/^https?:/,'')+'/rest/v1/rpc/serveby_cal?t='+r.data+'&apikey='+cfg.key})},
       plan:function(fresh){return sb.rpc('serveby_plan',{p_refresh:!!fresh}).then(function(r){return r.error?null:r.data},function(){return null})},
       load:function(){return sb.from('workspaces').select('role,data,remind').maybeSingle().then(function(r){if(!r.error)return r.data;
         return sb.from('workspaces').select('role,data').maybeSingle().then(function(q){if(q.error)fail(q.error);return q.data})})},
@@ -1325,8 +1379,9 @@ window.SBPAY={agent:'https://buy.stripe.com/test_fZufZhdJZ6AH3Wg7OSgw000',landlo
       remind=!(row&&row.remind===false);remUi();if(window.SBfold)window.SBfold.auto();
       if(row&&row.role){role=row.role;ready=true;last='';window.SBrole.set(role)}
       else{ready=true;window.SBrole.choose()}
-      var back=/[?&]paid=1/.test(location.search);
-      if(back){try{history.replaceState(null,'',location.pathname)}catch(e){}}
+      var back=/[?&]paid=1/.test(location.search),gm=/[?&]go=([a-z]{1,12})\.(\d{1,12})/.exec(location.search),dm=/[?&]do=([a-z]{1,12})(?:\.([a-z0-9]{1,12}))?/.exec(location.search);
+      if(back||gm){try{history.replaceState(null,'',location.pathname)}catch(e){}}
+      if(gm&&row&&row.role&&window.SBgo)setTimeout(function(){window.SBgo(gm[1],gm[2],dm?dm[1]:'',dm?dm[2]||'':'');queue()},50);
       getPlan(back).then(function(p){if(back&&p&&p.on&&!p.paid)setTimeout(function(){getPlan(true)},22000)});
     },function(e){b.classList.add('authing');$('p-auth').hidden=false;$('outBtn').hidden=true;say('Could not open your files: '+e.message,true)})}
   if(!store){say('Could not load the sign-in service. Check your connection and reload.',true);return}
@@ -1342,6 +1397,13 @@ window.SBPAY={agent:'https://buy.stripe.com/test_fZufZhdJZ6AH3Wg7OSgw000',landlo
   if(store.onRecovery)store.onRecovery(function(){b.classList.add('newpw');$('p-newpw').hidden=false;window.scrollTo(0,0)});
   $('newpwForm').addEventListener('submit',function(ev){ev.preventDefault();var p=$('np-pw').value;if(p.length<8){npSay('8 or more characters.',true);return}npSay('Saving');
     store.setPassword(p).then(function(){$('np-pw').value='';npSay('');b.classList.remove('newpw');$('p-newpw').hidden=true},function(err){npSay(err.message,true)})});
+  var cs=$('calSub'),cbx=$('calBox');
+  function calShow(u){cbx.hidden=false;cbx.innerHTML='<div class="btns"><a class="btn pri" id="cal-open" href="webcal:'+u+'">Open in calendar</a><button class="btn" id="cal-copy" type="button">Copy link</button><button class="btn" id="cal-new" type="button">New link</button></div><p class="small muted" id="cal-note" style="margin-top:6px" aria-live="polite">Updates by itself. Keep the link private.</p>';cbx.dataset.u='https:'+u}
+  function calFail(){cbx.hidden=false;cbx.innerHTML='<p class="small muted">'+(store.calLink?'Not ready yet. Use Add to calendar.':'Not available here.')+'</p>'}
+  if(cs)cs.addEventListener('click',function(){if(!cbx.hidden){cbx.hidden=true;return}if(!store.calLink){calFail();return}flush();store.calLink(false).then(calShow,calFail)});
+  if(cbx)cbx.addEventListener('click',function(e){var id=e.target.id,n=$('cal-note');
+    if(id==='cal-copy'){var u=cbx.dataset.u,done=function(){n.textContent='Copied. Google Calendar: Other calendars, From URL.'};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(u).then(done,function(){n.textContent=u});else n.textContent=u}
+    if(id==='cal-new'){if(e.target.dataset.sure){store.calLink(true).then(function(u){calShow(u);$('cal-note').textContent='New link made. The old one stopped working.'},calFail)}else{e.target.dataset.sure=1;e.target.textContent='Replace link?';n.textContent='The old link stops working.'}}});
   var rb=$('remBtn');if(rb)rb.addEventListener('click',function(){remind=!remind;remUi();if(ready)flush()});
   $('authForm').addEventListener('submit',function(ev){ev.preventDefault();go(false)});
   $('au-up').addEventListener('click',function(){go(true)});
