@@ -582,26 +582,40 @@ function n1Box(u){var w=n1Who(u),ll=(window.SBROLE==='landlord'),need=n1Edit||!w
   if(need)h+='<label class="small muted">'+(ll?'Landlord name':'Owner name')+'<input id="n1-name" value="'+esc(w.name)+'" autocomplete="name" style="'+st+';margin:4px 0 8px"></label><label class="small muted">'+(ll?'Landlord address':'Owner address')+'<textarea id="n1-addr" rows="2" style="'+st+';margin-top:4px">'+esc(w.addr)+'</textarea></label>';
   h+='<div class="btns" style="margin-top:8px"><button class="btn pri" data-act="n1fill">Fill N1</button>'+(need?'':'<button class="btn" data-act="n1edit">'+(ll?'Landlord':'Owner')+'</button>')+'</div><p class="small muted" id="n1-note" style="margin-top:6px" aria-live="polite">Official Board form. You check, sign and serve it.</p><div id="n1-view" hidden></div></div>';
   return h}
-function n1Vals(u,c){var e=c.effective,p2=function(n){return ('0'+n).slice(-2)},amt=function(x){return round2(x).toFixed(2)};
+function n1Vals(u,c,sg){var e=c.effective,p2=function(n){return ('0'+n).slice(-2)},amt=function(x){return round2(x).toFixed(2)};
   var v={To_TenantName:u.tenant+'\n'+u.addr,From_LandlordName:(u.llName||'')+'\n'+(u.llAddr||''),RentUnitAddress:u.addr,StartDate:p2(e.getUTCDate())+'/'+p2(e.getUTCMonth()+1)+'/'+e.getUTCFullYear()};
   if(c.newRent&&c.newRent>u.rent){v.RentIncAmount1=amt(c.newRent);v['period[0].PaymentPeriodM[0]']='0';v.RentIncAmount2=amt(c.newRent-u.rent);v['period[1].PaymentPeriodM[0]']='0';v.RentIncPercent=String(c.guideline);v['#subform[0].Check1[0]']='0'}
+  if(sg){var t=TODAY;v.SignName=sg.name;v.SignPhoneNum=sg.phone;v.Signature=sg.name;v.SignDate=p2(t.getUTCDate())+'/'+p2(t.getUTCMonth()+1)+'/'+t.getUTCFullYear();v.__who=sg.who}
   return v}
-function n1Fill(u,c,say){var v=n1Vals(u,c);say('Filling');
+function n1Fill(u,c,say,sg){var v=n1Vals(u,c,sg);say(sg?'Signing':'Filling');
   return fetch(N1SRC).then(function(r){if(!r.ok)throw new Error('none');return r.arrayBuffer()}).then(function(buf){return window.SBlease.lib().then(function(L){return L.getDocument({data:buf}).promise})}).then(function(doc){var stg=doc.annotationStorage,n=0,ps=[];
     for(var i=1;i<=doc.numPages;i++)ps.push(doc.getPage(i).then(function(pg){return pg.getAnnotations({intent:'display'})}));
     return Promise.all(ps).then(function(all){all.forEach(function(an){an.forEach(function(a){if(a.subtype!=='Widget'||!a.fieldName)return;
-        if(a.radioButton){var k=a.fieldName.split('.').slice(-2).join('.');if(v[k]!==undefined){stg.setValue(a.id,{value:String(a.buttonValue)===String(v[k])});n++}}
+        if(a.radioButton&&/SelectSign/.test(a.fieldName)){if(v.__who){stg.setValue(a.id,{value:(a.rect[0]<200)===(v.__who==='L')});n++}}
+        else if(a.radioButton){var k=a.fieldName.split('.').slice(-2).join('.');if(v[k]!==undefined){stg.setValue(a.id,{value:String(a.buttonValue)===String(v[k])});n++}}
         else if(a.fieldType==='Tx'){var key=a.fieldName.split('.').pop().replace(/\[\d+\]/,'');if(v[key]!==undefined){var val=v[key],en={value:val};if(a.comb&&a.maxLen&&/Amount/.test(key)){var pad='';for(var q=val.length;q<a.maxLen;q++)pad+='0';en.formattedValue=(pad+val).replace('.',' ')}else if(key==='StartDate')en.formattedValue=val.replace(/\//g,' ');stg.setValue(a.id,en);n++}}})});
-      if(n<4)throw new Error('form');return doc.saveDocument().then(function(by){return {by:by,doc:doc}})})}).then(function(o){var bytes=o.by;n1Doc={id:u.id,bytes:bytes,name:'N1 - '+String(u.addr).replace(/[^A-Za-z0-9 #.,-]/g,'').slice(0,60)+'.pdf'};window.SBn1last={bytes:bytes.length,vals:v};
-    return n1Show(o.doc).then(function(){say('Check every line before you sign.');return true})},function(er){say(er&&er.message==='none'?'Not available here.':'Could not fill the form. Use the figures above.');return false})}
+      if(n<4)throw new Error('form');return doc.saveDocument().then(function(by){return {by:by,doc:doc}})})}).then(function(o){var bytes=o.by;n1Doc={id:u.id,signed:!!sg,bytes:bytes,name:'N1 - '+String(u.addr).replace(/[^A-Za-z0-9 #.,-]/g,'').slice(0,60)+'.pdf'};window.SBn1last={bytes:bytes.length,vals:v};
+    return n1Show(o.doc,u,!!sg).then(function(){say(sg?'Signed. Typed signature.':'Check every line before you sign.');return true})},function(er){say(er&&er.message==='none'?'Not available here.':'Could not fill the form. Use the figures above.');return false})}
 /* Shows the filled form on the page. Nothing is downloaded until the user asks. */
-function n1Show(doc){var box=$('n1-view');if(!box)return Promise.resolve();box.hidden=false;box.innerHTML='<div class="btns" style="margin:10px 0 8px"><button class="btn pri" data-act="n1save">Download</button><button class="btn" data-act="n1close">Close</button></div><div id="n1-pages"></div>';
+function n1Show(doc,u,signed){var box=$('n1-view');if(!box)return Promise.resolve();box.hidden=false;
+  var st='width:100%;font:inherit;padding:8px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px',ll=(window.SBROLE==='landlord'),ph=u.llPhone||'';
+  if(!ph&&ll){var o=units.filter(function(x){return x.llPhone})[0];if(o)ph=o.llPhone}
+  var top=signed?'<div class="btns" style="margin:10px 0 4px"><button class="btn pri" data-act="n1send">Send</button><button class="btn" data-act="n1save">Download</button><button class="btn" data-act="n1close">Close</button></div><p class="small muted" id="n1-send-note" aria-live="polite">'+(u.email?'Opens your own mail or messages.':'No email consent on file. Email will not count as served.')+'</p>'
+    :'<div class="btns" style="margin:10px 0 8px"><button class="btn" data-act="n1save">Download</button><button class="btn" data-act="n1close">Close</button></div>';
+  var sign=signed?'':'<div id="n1-sign" style="margin:4px 0 10px"><span class="label">Sign</span><label class="small muted" style="display:block;margin-top:6px">Name<input id="n1s-name" value="'+esc(u.n1Signer||u.llName||'')+'" autocomplete="name" style="'+st+';margin-top:4px"></label><label class="small muted" style="display:block;margin-top:8px">Phone<input id="n1s-phone" type="tel" value="'+esc(ph)+'" autocomplete="tel" style="'+st+';margin-top:4px"></label><label class="small muted" style="display:block;margin-top:8px">Signing as<select id="n1s-who" style="'+st+';margin-top:4px"><option value="L">Landlord</option><option value="R">Representative</option></select></label><div class="btns" style="margin-top:8px"><button class="btn pri" data-act="n1sign">Sign</button></div><p class="small muted" id="n1-sign-note" style="margin-top:6px" aria-live="polite">Types your name on the signature line.</p></div>';
+  var vc=view(u);if(!signed&&!(vc.newRent&&vc.newRent>u.rent))sign='<p class="small muted" style="margin:4px 0 10px">Amounts blank. Download to finish.</p>';
+  box.innerHTML=top+'<div id="n1-pages"></div>'+sign;
   var host=$('n1-pages'),w=Math.max(280,Math.min(host.clientWidth||320,820)),dpr=Math.min(window.devicePixelRatio||1,2);
   return Promise.resolve(doc).then(function(doc){var chain=Promise.resolve();
     for(var i=1;i<=doc.numPages;i++)(function(i){chain=chain.then(function(){return doc.getPage(i)}).then(function(pg){var v0=pg.getViewport({scale:1}),vp=pg.getViewport({scale:w/v0.width*dpr}),cv=document.createElement('canvas');
       cv.width=Math.floor(vp.width);cv.height=Math.floor(vp.height);cv.style.cssText='display:block;width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:8px;margin-bottom:8px';cv.setAttribute('role','img');cv.setAttribute('aria-label','Filled N1, page '+i);host.appendChild(cv);
       return pg.render({canvasContext:cv.getContext('2d'),viewport:vp,annotationMode:3}).promise})})(i);
     return chain})}
+function n1Send(u,c){if(!n1Doc||n1Doc.id!==u.id||!n1Doc.signed)return;var m=msgText(u,c,'cover'),body=m.b.replace(/\s+$/,'')+'\n'+(u.n1Signer||'')+'\n'+(u.llPhone||'')+'\n',note=function(t){var e=$('n1-send-note');if(e)e.textContent=t},
+    after=function(){var ff=$('fileForm'),fm=$('f-method');if(ff){ff.hidden=false;if(fm&&u.email)fm.value='Email';note('Sent? Record it below.');if(ff.scrollIntoView)ff.scrollIntoView({block:'center'})}},f=null;
+  try{f=new File([n1Doc.bytes],n1Doc.name,{type:'application/pdf'})}catch(e){}
+  if(f&&navigator.canShare&&navigator.share&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:m.s,text:body}).then(after,function(){note('Not sent.')});return}
+  n1Save();note('N1 downloaded. Attach it to the email.');location.href='mailto:?subject='+encodeURIComponent(m.s)+'&body='+encodeURIComponent(body);setTimeout(after,400)}
 function n1Save(){if(!n1Doc)return;var bl=new Blob([n1Doc.bytes],{type:'application/pdf'}),url=URL.createObjectURL(bl),a=document.createElement('a');a.href=url;a.download=n1Doc.name;document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(url)},60000)}
 function msgKinds(u,c){var k=[],ll=(window.SBROLE==='landlord');
   if(u.side==='tenant'){k.push(['client',u.termEnd?'Client: lease end':'Client: N1 check']);return k}
@@ -676,6 +690,10 @@ $('detail').addEventListener('click',function(e){var b=e.target.closest('[data-a
     if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(tx.value).then(done,sel0);else sel0();return}
   if(a==='n1edit'){n1Edit=true;renderDetail();return}
   if(a==='n1save'){n1Save();return}
+  if(a==='n1sign'){var sn=$('n1s-name').value.trim(),sp=$('n1s-phone').value.trim(),sw=$('n1s-who').value,sno=function(t){var e=$('n1-sign-note')||$('n1-note');if(e)e.textContent=t};
+    if(!sn||!sp){sno('Add the name and phone first.');return}
+    u.n1Signer=sn;u.llPhone=sp;hist(u,'N1 signed by '+sn);n1Fill(u,view(u),function(t){var e=$('n1-note');if(e)e.textContent=t},{name:sn,phone:sp,who:sw});return}
+  if(a==='n1send'){n1Send(u,view(u));return}
   if(a==='n1close'){var nv=$('n1-view');if(nv){nv.hidden=true;nv.innerHTML=''}return}
   if(a==='n1fill'){var nn=$('n1-name'),na=$('n1-addr'),w=n1Who(u),nm=(nn?nn.value:w.name).trim(),ad=(na?na.value:w.addr).trim(),note=function(t){var e=$('n1-note');if(e)e.textContent=t};
     if(!nm||!ad){note('Add the name and address first.');return}
@@ -692,10 +710,11 @@ $('detail').addEventListener('click',function(e){var b=e.target.closest('[data-a
   else if(a==='say'){msg='Still open. Attach the served copy to close it.'}
   else if(a==='file'){$('fileForm').hidden=false;return}
   else if(a==='save'){var c=cycle(u,TODAY),m=$('f-method').value,sd=$('f-date').value?parse($('f-date').value):TODAY,dd=m==='Mail'?addDays(sd,5):sd;
-    if(!$('f-copy').value){msg='Attach the served copy first.'}
+    var own=!!(n1Doc&&n1Doc.id===u.id&&n1Doc.signed&&!$('f-copy').value);
+    if(!$('f-copy').value&&!own){msg='Attach the served copy first.'}
     else if(m==='Email'&&!$('f-consent').value){msg='No email consent on file. Serve by hand or mail.'}
     else if(dd>c.statutory){msg='That is after the statutory last day ('+fmt(c.statutory)+') for an increase on '+fmt(c.effective)+(m==='Mail'?'. Mail counts as served 5 days after posting':'')+'. It cannot be filed for this date.'}
-    else{u.stage='SERVED';u.proof=true;u.log.push({date:iso(dd),method:m+(m==='Email'?' (consent on file)':'')+(m==='Mail'?' (posted '+iso(sd)+')':''),to:u.tenant,buffer:daysBetween(dd,c.statutory),eff:iso(c.effective),file:($('f-copy').files&&$('f-copy').files[0]?$('f-copy').files[0].name:'')});hist(u,'N1 served and proof filed')}}
+    else{u.stage='SERVED';u.proof=true;u.log.push({date:iso(dd),method:m+(m==='Email'?' (consent on file)':'')+(m==='Mail'?' (posted '+iso(sd)+')':''),to:u.tenant,buffer:daysBetween(dd,c.statutory),eff:iso(c.effective),file:(own?n1Doc.name:($('f-copy').files&&$('f-copy').files[0]?$('f-copy').files[0].name:''))});hist(u,'N1 served and proof filed')}}
   if(JSON.stringify(u)!==before)(undoLL[u.id]=undoLL[u.id]||[]).push(before);
   renderRadar()});
 $('detail').addEventListener('toggle',function(e){if(e.target.classList&&e.target.classList.contains('more'))openLL=e.target.open},true);
