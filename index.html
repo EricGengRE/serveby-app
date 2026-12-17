@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ServeBy</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0B6E6E"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ServeBy"><script>window.SBPWA=true</script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
 <style>
@@ -224,7 +225,7 @@ body.newpw nav.tabs,body.newpw main,body.newpw footer,body.newpw #p-role,body.ne
   </section>
   <section id="p-files" role="tabpanel" aria-labelledby="t-files" hidden>
     <div class="kinds" role="group" aria-label="File type"><button class="btn pri" id="chip-radar">Leases</button><button class="btn" id="chip-seller">Sellers</button><button class="btn" id="chip-buyer">Buyers</button><button class="btn" id="chip-renter">Renters</button><button class="btn" id="chip-investor">Investors</button></div>
-    <div class="btns tools"><button class="btn" id="addFileBtn">+ New file</button><details class="more menu"><summary>Settings</summary><div class="bd2"><div class="btns"><button class="btn" id="remBtn" type="button">Email reminders: on</button><button class="btn" id="planBtn" type="button" hidden></button></div><div class="btns"><button class="btn" id="saveBtn">Download backup</button><button class="btn" id="loadBtn">Load backup</button><input type="file" id="load-file" accept=".json,application/json" hidden></div>
+    <div class="btns tools"><button class="btn" id="addFileBtn">+ New file</button><details class="more menu"><summary>Settings</summary><div class="bd2"><div class="btns"><button class="btn" id="remBtn" type="button">Email reminders: on</button><button class="btn" id="planBtn" type="button" hidden></button><button class="btn" id="instBtn" type="button" hidden>Install app</button></div><p class="small muted" id="inst-note" hidden></p><div class="btns"><button class="btn" id="saveBtn">Download backup</button><button class="btn" id="loadBtn">Load backup</button><input type="file" id="load-file" accept=".json,application/json" hidden></div>
     <div id="save-note" class="note" hidden></div>
     <div id="save-box" hidden><label class="small muted" for="save-text">Backup text</label><textarea id="save-text" rows="4" style="width:100%;font:12px ui-monospace,monospace;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px"></textarea><div class="btns" style="margin-top:6px"><button class="btn" id="load-text">Load this text</button></div></div>
     </div></details></div>
@@ -1325,6 +1326,18 @@ window.SBPAY={agent:'https://buy.stripe.com/test_fZufZhdJZ6AH3Wg7OSgw000',landlo
   window.SBrole={set:set,choose:choose};if(window.SBAPP)return;
   var saved=null;try{saved=localStorage.getItem('serveby-role')}catch(e){}
   if(saved==='agent'||saved==='landlord')set(saved);else choose();
+})();
+</script>
+<script>
+/* Home-screen app. Only on the hosted site (window.SBPWA), never in the demo. */
+(function(){var b=document.getElementById('instBtn'),n=document.getElementById('inst-note'),ask=null;if(!b||!window.SBPWA)return;
+  if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(function(){});
+  var alone=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;if(alone)return;
+  b.hidden=false;
+  window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();ask=e});
+  window.addEventListener('appinstalled',function(){b.hidden=true;n.hidden=true});
+  b.addEventListener('click',function(){if(ask){ask.prompt();ask=null;return}
+    n.hidden=false;n.textContent=/iPhone|iPad|iPod/.test(navigator.userAgent)?'Safari: Share, then Add to Home Screen.':/Macintosh/.test(navigator.userAgent)&&!/Chrome|Edg/.test(navigator.userAgent)?'Safari: File, then Add to Dock.':'Browser menu, then Install or Add to Home screen.'});
 })();
 </script>
 <script>
