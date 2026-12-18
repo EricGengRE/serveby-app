@@ -163,6 +163,8 @@ body.newpw nav.tabs,body.newpw main,body.newpw footer,body.newpw #p-role,body.ne
 #p-pay{padding-block:28px 48px}#p-pay h1{margin-bottom:16px}#p-pay a.btn{text-decoration:none}
 #saveState{margin-right:8px;white-space:nowrap}#outBtn{padding:4px 12px;font-size:.8rem;border-radius:99px;flex:0 0 auto;margin-left:6px}
 .brand{flex-wrap:wrap;row-gap:6px}
+@media print{body.printrep *{visibility:hidden}body.printrep #rep-body,body.printrep #rep-body *{visibility:visible}body.printrep #rep-body{position:absolute;left:0;top:0;width:100%;background:#fff;color:#000;padding:12px}body.printrep #rep-body .muted{color:#333}}
+#rep-tbl tfoot td{font-weight:600;border-top:2px solid var(--line)}
 </style>
 </head><body>
 
@@ -233,7 +235,8 @@ body.newpw nav.tabs,body.newpw main,body.newpw footer,body.newpw #p-role,body.ne
   <div id="p-radar" class="sub">
     <div class="counts" id="counts"></div>
     <div class="split">
-      <div class="panel"><div class="hd"><h2>Units</h2><button class="btn" id="addBtn">+ Unit</button></div>
+      <div class="panel"><div class="hd"><h2>Units</h2><span><button class="btn" id="repBtn">Report</button> <button class="btn" id="addBtn">+ Unit</button></span></div>
+        <div id="repBox" hidden style="padding:16px;border-bottom:1px solid var(--line)"></div>
         <div id="foldBar" hidden></div>
         <div id="addForm" hidden style="padding:16px;border-bottom:1px solid var(--line)"></div>
         <div class="rows" id="rows"></div></div>
@@ -381,6 +384,31 @@ window.SBlease=(function(){
   function fromXfa(trees){var v={},ds=[];trees.forEach(function(x){(function walk(n){if(!n)return;var a=n.attributes;if(a&&a.dataId&&a.value!=null&&String(a.value).trim()){var id=String(a.dataId).replace(/\d+$/,'');if(id==='date')ds.push(String(a.value));else if(v[id]==null)v[id]=String(a.value)}(n.children||[]).forEach(walk)})(x)});
     var o={addr:clean(clean((v.busStreetNo||'')+' '+(v.busStreetName||''))+(v.busUnitNo?' #'+clean(v.busUnitNo).replace(/^#/,''):'')),tenant:'',rent:null,start:(dates(ds[0]||'')[0]||{}).d||'',end:(dates(ds[1]||'')[0]||{}).d||''};
     var r=+String(v.totalcost||v.cost||'').replace(/[$,\s]/g,'');if(r>0)o.rent=r;return o}
+  /* OREA Form 400, Agreement to Lease: values sit on or above the dotted lines */
+  var W1={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19},W10={twenty:20,thirty:30,forty:40,fourty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90};
+  function w2n(s){var t=String(s).toLowerCase().replace(/[^a-z\s-]/g,' ').split(/[\s-]+/),tot=0,cur=0,hit=false;t.forEach(function(w){if(W1[w]!=null){cur+=W1[w];hit=true}else if(W10[w]!=null){cur+=W10[w];hit=true}else if(w==='hundred'&&hit){cur=(cur||1)*100}else if(w==='thousand'&&hit){tot+=(cur||1)*1000;cur=0}});return hit?tot+cur:null}
+  function plusM(d,m){var p=d.split('-'),y=+p[0],mo=+p[1]-1+m,da=+p[2],last=new Date(Date.UTC(y,mo+1,0)).getUTCDate(),t=new Date(Date.UTC(y,mo,Math.min(da,last))-864e5);return mk(t.getUTCFullYear(),t.getUTCMonth()+1,t.getUTCDate())}
+  function addr400(a){a=clean(a.replace(/\b[A-Za-z]\d[A-Za-z]\s?\d[A-Za-z]\d\b/,' '));var un='',m=/,?\s*(?:\bunit|\bsuite|\bapt\.?|\bapartment|#)\s*(?:no\.?\s*)?#?\s*([A-Za-z]{0,2}\d[A-Za-z0-9-]*)/i.exec(a);if(m){un=m[1];a=a.slice(0,m.index)+' '+a.slice(m.index+m[0].length)}
+    else{m=/^\s*([A-Za-z]{0,2}\d[A-Za-z0-9]*)\s*-\s*(?=\d)/.exec(a);if(m){un=m[1];a=a.slice(m[0].length)}}
+    a=clean(a.replace(/,?\s*\b(?:ON|Ont\.?|Ontario)\b.*$/i,'').replace(/[,\s]+[CEWN]\d{2}\s*,?\s*$/,'').replace(/[,\s]+(?:Toronto|Mississauga|Ottawa|Hamilton|Brampton|Markham|Vaughan|North York|Scarborough|Etobicoke|Richmond Hill|Oakville|Burlington)\s*,?\s*$/i,''));
+    if(!un){m=/^(\d+[A-Za-z]?\s+.*?\b(?:St|Street|Ave|Avenue|Rd|Road|Way|Blvd|Boulevard|Dr|Drive|Cres|Crescent|Crt|Court|Pl|Place|Lane|Mews|Quay|Terr|Terrace|Pkwy|Sq|Square|Cir|Circle|W|E|N|S|West|East|North|South))\.?,?\s+([A-Za-z]?\d+[A-Za-z0-9]*)$/i.exec(a);if(m){a=m[1];un=m[2]}}
+    return clean(a)+(un?' #'+un:'')}
+  function from400(lines,text){if(!/Agreement to Lease/i.test(text)||!/PREMISES\s*:/i.test(text)||!/TERM OF LEASE/i.test(text))return null;
+    var ix=function(rx,from){for(var i=from||0;i<lines.length;i++)if(rx.test(lines[i].t))return i;return -1},strip=function(x){return clean(String(x).replace(/[.\u2026]{3,}/g,' '))},q,o={addr:'',tenant:'',rent:null,start:'',end:'',flag:''};
+    var ti=ix(/\bTENANT\s*:/),tj=ti>=0?ix(/Full legal names? of all Tenants/i,ti):-1;
+    if(ti>=0){var sg=[];if(ti>0&&Math.abs(lines[ti-1].y-lines[ti].y)<=18&&!/20\s*\.{3}|day of|dated this|Agreement|[.\u2026]{6}|:/i.test(lines[ti-1].t))sg.push(lines[ti-1].t);sg.push(lines[ti].t.replace(/.*\bTENANT\s*:/,''));
+      for(q=ti+1;q<tj&&q<ti+3;q++)sg.push(lines[q].t);o.tenant=strip(sg.join(' ').replace(/\(?Full legal names?.*$/i,''));if(!/[A-Za-z]{2}/.test(o.tenant)||/INITIALS|LANDLORD|:\s*$/i.test(o.tenant))o.tenant=''}
+    var pi=ix(/premises known as/i),pj=pi>=0?ix(/TERM OF LEASE/i,pi):-1;
+    if(pi>=0){var a=lines[pi].t.replace(/.*premises known as\s*:?/i,'');for(q=pi+1;q<(pj>=0?pj:pi+3)&&q<pi+5;q++){if(/^\s*2\.(\s|$)/.test(lines[q].t))break;a+=' '+lines[q].t}a=strip(a);if(/\d/.test(a)&&/[A-Za-z]{3}/.test(a))o.addr=addr400(a)}
+    if(pj>=0){var ci=ix(/commencing/i,pj),e=ci>=0&&ci<pj+4?ci:pj+1,tw=[];for(q=Math.max(pi+1,pj-1);q<=e&&q<lines.length;q++)tw.push(lines[q].t);tw=strip(tw.join(' '));
+      var ds=dates(tw);if(!ds.length&&lines[e+1]&&!/RENT\s*:/i.test(lines[e+1].t))ds=dates(strip(lines[e+1].t));if(ds.length)o.start=ds[0].d;
+      var tm=/(\d{1,2}|one|two|three|four|five|six|twelve|eighteen)\s*(?:\(\s*\d+\s*\)\s*)?(year|yr|month|mth)/i.exec(tw.replace(/^\s*2\.\s*/,''));
+      if(tm&&o.start){var n=/^\d/.test(tm[1])?+tm[1]:w2n(tm[1]),mo=/^y/i.test(tm[2])?n*12:n;if(mo>0&&mo<=60)o.end=plusM(o.start,mo)}}
+    var ri=-1;for(q=0;q<lines.length;q++)if(/(^|\s)RENT\s*:\s*The/.test(lines[q].t)&&!/DEPOSIT|PREPAID/.test(lines[q].t)){ri=q;break}var rj0=0,rj=ri>=0?ix(/payable in advance/i,ri):-1;
+    if(ri>=0){var rw=[];for(q=ri;q<=(rj>=0&&rj<ri+7?rj:ri+4)&&q<lines.length;q++)rw.push(lines[q].t);rw=strip(rw.join(' ').replace(/^[\s\S]*?the sum of/i,'').replace(/payable in advance[\s\S]*$/i,'').replace(/\b\d{1,2}\s*\/\s*100\b/g,' '));
+      var nrx=/(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d{3,6}(?:\.\d{1,2})?)/g,nm,nv=null;while((nm=nrx.exec(rw))){var cv=+nm[1].replace(/,/g,'');if(cv>=200&&cv<=50000){nv=cv;break}}var wv=w2n(rw.replace(/\d[\d,.]*/g,' '));
+      if(nv)o.rent=nv;else if(wv&&wv>=200&&wv<=50000)o.rent=wv;if(nv&&wv&&wv>=200&&Math.round(nv)!==wv)o.flag='Check rent'}
+    return o}
   function endsIn(lines,start){var si=-1,ei=-1,i,out=[];for(i=0;i<lines.length;i++){if(si<0&&/tenancy starts on/i.test(lines[i].t))si=i;else if(si>=0&&/Rent is to be paid|^\s*5\.\s*Rent/i.test(lines[i].t)){ei=i;break}}
     if(si<0)return out;if(ei<0||ei>si+14)ei=Math.min(lines.length,si+10);for(i=Math.max(0,si-2);i<ei;i++)dates(lines[i].t).forEach(function(d){if(d.d!==start&&out.indexOf(d.d)<0)out.push(d.d)});return out}
   function pageLines(page){return Promise.all([page.getTextContent(),page.getAnnotations().catch(function(){return []})]).then(function(r){var k=[];
@@ -395,13 +423,14 @@ window.SBlease=(function(){
       var lines=[].concat.apply([],r[0]),text=lines.map(function(l){return l.t}).join('\n'),o=null;
       if(r[1]){o=fromFields(r[1]);if(!o.start&&!o.rent&&!o.addr)o=null}
       if(!o&&r[2].some(Boolean)){o=fromXfa(r[2].filter(Boolean));if(!o.start&&!o.rent&&!o.addr)o=null}
-      var t=fromText(lines,text);if(!o)o=t;else['addr','tenant','rent','start','end'].forEach(function(k){if(!o[k])o[k]=t[k]});
+      var t=fromText(lines,text),f4=from400(lines,text),isStd=r[2].some(Boolean)||(/Standard Form of Lease|Residential Tenancy Agreement/i.test(text)&&(!f4||/tenancy starts on/i.test(text))),K=['addr','tenant','rent','start','end'];if(!o)o=t;else K.forEach(function(k){if(!o[k])o[k]=t[k]});
+      if(f4){if(isStd&&o.start&&o.rent)K.forEach(function(k){if(!o[k])o[k]=f4[k]});else{K.forEach(function(k){if(f4[k])o[k]=f4[k]});o.f400=true}}
       var es=endsIn(lines,o.start),late=es.filter(function(d){return d>o.start}).sort();if(o.end&&es.indexOf(o.end)<0)es.push(o.end);
       if(late.length&&(!o.end||late[late.length-1]>o.end))o.end=late[late.length-1];else if(!o.end&&es.length)o.end=es[0];
-      o.flag=(o.end&&o.start&&o.end<=o.start)||es.length>1?'Check end date':'';
+      o.flag=(o.end&&o.start&&o.end<=o.start)||es.length>1?'Check end date':'';if(o.f400)o.flag=[o.flag,f4.flag,'From offer'].filter(Boolean).join(' \u00b7 ');
       o.note=text.replace(/\s/g,'').length<40?'Scan. Type it in.':(!o.addr&&!o.rent&&!o.start)?'Not read. Type it in.':'';
-      o.std=/Standard Form of Lease|Residential Tenancy Agreement/i.test(text)||r[2].some(Boolean);return o})})}
-  return {read:read,_dates:dates,lib:load}})();
+      o.std=isStd;return o})})}
+  return {read:read,_dates:dates,lib:load,_w2n:w2n,_addr400:addr400}})();
 </script>
 
 <script id="logic">
@@ -585,32 +614,40 @@ function n1Box(u){var w=n1Who(u),ll=(window.SBROLE==='landlord'),need=n1Edit||!w
 function n1Vals(u,c,sg){var e=c.effective,p2=function(n){return ('0'+n).slice(-2)},amt=function(x){return round2(x).toFixed(2)};
   var v={To_TenantName:u.tenant+'\n'+u.addr,From_LandlordName:(u.llName||'')+'\n'+(u.llAddr||''),RentUnitAddress:u.addr,StartDate:p2(e.getUTCDate())+'/'+p2(e.getUTCMonth()+1)+'/'+e.getUTCFullYear()};
   if(c.newRent&&c.newRent>u.rent){v.RentIncAmount1=amt(c.newRent);v['period[0].PaymentPeriodM[0]']='0';v.RentIncAmount2=amt(c.newRent-u.rent);v['period[1].PaymentPeriodM[0]']='0';v.RentIncPercent=String(c.guideline);v['#subform[0].Check1[0]']='0'}
-  if(sg){var t=TODAY;v.SignName=sg.name;v.SignPhoneNum=sg.phone;v.Signature=sg.name;v.SignDate=p2(t.getUTCDate())+'/'+p2(t.getUTCMonth()+1)+'/'+t.getUTCFullYear();v.__who=sg.who}
+  if(sg){var t=TODAY;v.SignName=sg.name;v.SignPhoneNum=sg.phone;if(!sg.bmp)v.Signature=sg.name;v.SignDate=p2(t.getUTCDate())+'/'+p2(t.getUTCMonth()+1)+'/'+t.getUTCFullYear();v.__who=sg.who}
   return v}
 function n1Fill(u,c,say,sg){var v=n1Vals(u,c,sg);say(sg?'Signing':'Filling');
-  return fetch(N1SRC).then(function(r){if(!r.ok)throw new Error('none');return r.arrayBuffer()}).then(function(buf){return window.SBlease.lib().then(function(L){return L.getDocument({data:buf}).promise})}).then(function(doc){var stg=doc.annotationStorage,n=0,ps=[];
+  return fetch(N1SRC).then(function(r){if(!r.ok)throw new Error('none');return r.arrayBuffer()}).then(function(buf){return window.SBlease.lib().then(function(L){return L.getDocument({data:buf}).promise})}).then(function(doc){var stg=doc.annotationStorage,n=0,ps=[],sigAt=null,ink=null;
     for(var i=1;i<=doc.numPages;i++)ps.push(doc.getPage(i).then(function(pg){return pg.getAnnotations({intent:'display'})}));
-    return Promise.all(ps).then(function(all){all.forEach(function(an){an.forEach(function(a){if(a.subtype!=='Widget'||!a.fieldName)return;
+    return Promise.all(ps).then(function(all){all.forEach(function(an,pi){an.forEach(function(a){if(a.subtype!=='Widget'||!a.fieldName)return;
         if(a.radioButton&&/SelectSign/.test(a.fieldName)){if(v.__who){stg.setValue(a.id,{value:(a.rect[0]<200)===(v.__who==='L')});n++}}
         else if(a.radioButton){var k=a.fieldName.split('.').slice(-2).join('.');if(v[k]!==undefined){stg.setValue(a.id,{value:String(a.buttonValue)===String(v[k])});n++}}
-        else if(a.fieldType==='Tx'){var key=a.fieldName.split('.').pop().replace(/\[\d+\]/,'');if(v[key]!==undefined){var val=v[key],en={value:val};if(a.comb&&a.maxLen&&/Amount/.test(key)){var pad='';for(var q=val.length;q<a.maxLen;q++)pad+='0';en.formattedValue=(pad+val).replace('.',' ')}else if(key==='StartDate')en.formattedValue=val.replace(/\//g,' ');stg.setValue(a.id,en);n++}}})});
-      if(n<4)throw new Error('form');return doc.saveDocument().then(function(by){return {by:by,doc:doc}})})}).then(function(o){var bytes=o.by;n1Doc={id:u.id,signed:!!sg,bytes:bytes,name:'N1 - '+String(u.addr).replace(/[^A-Za-z0-9 #.,-]/g,'').slice(0,60)+'.pdf'};window.SBn1last={bytes:bytes.length,vals:v};
-    return n1Show(o.doc,u,!!sg).then(function(){say(sg?'Signed. Typed signature.':'Check every line before you sign.');return true})},function(er){say(er&&er.message==='none'?'Not available here.':'Could not fill the form. Use the figures above.');return false})}
+        else if(a.fieldType==='Tx'){var key=a.fieldName.split('.').pop().replace(/\[\d+\]/,'');if(key==='Signature')sigAt={pi:pi,rect:a.rect};if(v[key]!==undefined){var val=v[key],en={value:val};if(a.comb&&a.maxLen&&/Amount/.test(key)){var pad='';for(var q=val.length;q<a.maxLen;q++)pad+='0';en.formattedValue=(pad+val).replace('.',' ')}else if(key==='StartDate')en.formattedValue=val.replace(/\//g,' ');stg.setValue(a.id,en);n++}}})});
+      if(n<4)throw new Error('form');if(sg&&sg.bmp&&sigAt){var fr=sigAt.rect,fw=fr[2]-fr[0]-8,fh=fr[3]-fr[1]-4,ar=sg.bmp.width/sg.bmp.height,hh=fh,ww=hh*ar;if(ww>fw){ww=fw;hh=ww/ar}ink={pi:sigAt.pi,rect:[fr[0]+4,fr[1]+2,fr[0]+4+ww,fr[1]+2+hh],cv:sg.cv};stg.setValue('pdfjs_internal_editor_0',{annotationType:13,bitmapId:'sbsig',bitmap:sg.bmp,pageIndex:ink.pi,rect:ink.rect,rotation:0,isSvg:false,structTreeParentId:null})}
+      return doc.saveDocument().then(function(by){if(ink){try{stg.remove('pdfjs_internal_editor_0')}catch(z){}}return {by:by,doc:doc,ink:ink}})})}).then(function(o){var bytes=o.by;n1Doc={id:u.id,signed:!!sg,bytes:bytes,name:'N1 - '+String(u.addr).replace(/[^A-Za-z0-9 #.,-]/g,'').slice(0,60)+'.pdf'};window.SBn1last={bytes:bytes.length,vals:v};
+    return n1Show(o.doc,u,!!sg,o.ink).then(function(){say(sg?(o.ink?'Signed.':'Signed. Typed signature.'):'Check every line before you sign.');return true})},function(er){say(er&&er.message==='none'?'Not available here.':'Could not fill the form. Use the figures above.');return false})}
 /* Shows the filled form on the page. Nothing is downloaded until the user asks. */
-function n1Show(doc,u,signed){var box=$('n1-view');if(!box)return Promise.resolve();box.hidden=false;
+function n1Show(doc,u,signed,ink){var box=$('n1-view');if(!box)return Promise.resolve();box.hidden=false;
   var st='width:100%;font:inherit;padding:8px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px',ll=(window.SBROLE==='landlord'),ph=u.llPhone||'';
   if(!ph&&ll){var o=units.filter(function(x){return x.llPhone})[0];if(o)ph=o.llPhone}
   var top=signed?'<div class="btns" style="margin:10px 0 4px"><button class="btn pri" data-act="n1send">Send</button><button class="btn" data-act="n1save">Download</button><button class="btn" data-act="n1close">Close</button></div><p class="small muted" id="n1-send-note" aria-live="polite">'+(u.email?'Opens your own mail or messages.':'No email consent on file. Email will not count as served.')+'</p><p id="n1-mail-row" hidden style="margin:6px 0"><a class="btn" id="n1-mail" href="#" style="text-decoration:none;display:inline-block">Email</a></p>'
     :'<div class="btns" style="margin:10px 0 8px"><button class="btn" data-act="n1save">Download</button><button class="btn" data-act="n1close">Close</button></div>';
-  var sign=signed?'':'<div id="n1-sign" style="margin:4px 0 10px"><span class="label">Sign</span><label class="small muted" style="display:block;margin-top:6px">Name<input id="n1s-name" value="'+esc(u.n1Signer||u.llName||'')+'" autocomplete="name" style="'+st+';margin-top:4px"></label><label class="small muted" style="display:block;margin-top:8px">Phone<input id="n1s-phone" type="tel" value="'+esc(ph)+'" autocomplete="tel" style="'+st+';margin-top:4px"></label><label class="small muted" style="display:block;margin-top:8px">Signing as<select id="n1s-who" style="'+st+';margin-top:4px"><option value="L">Landlord</option><option value="R">Representative</option></select></label><div class="btns" style="margin-top:8px"><button class="btn pri" data-act="n1sign">Sign</button></div><p class="small muted" id="n1-sign-note" style="margin-top:6px" aria-live="polite">Types your name on the signature line.</p></div>';
+  var sign=signed?'':'<div id="n1-sign" style="margin:4px 0 10px"><span class="label">Sign</span><label class="small muted" style="display:block;margin-top:6px">Name<input id="n1s-name" value="'+esc(u.n1Signer||u.llName||'')+'" autocomplete="name" style="'+st+';margin-top:4px"></label><label class="small muted" style="display:block;margin-top:8px">Phone<input id="n1s-phone" type="tel" value="'+esc(ph)+'" autocomplete="tel" style="'+st+';margin-top:4px"></label><label class="small muted" style="display:block;margin-top:8px">Signing as<select id="n1s-who" style="'+st+';margin-top:4px"><option value="L">Landlord</option><option value="R">Representative</option></select></label><span class="small muted" style="display:block;margin-top:8px">Signature</span><canvas id="n1s-pad" width="600" height="160" aria-label="Draw signature" style="display:block;width:100%;max-width:420px;height:112px;background:#fff;border:1px solid var(--line);border-radius:8px;touch-action:none;margin-top:4px"></canvas><div class="btns" style="margin-top:8px"><button class="btn pri" data-act="n1sign">Sign</button><button class="btn" data-act="n1clear">Clear</button></div><p class="small muted" id="n1-sign-note" style="margin-top:6px" aria-live="polite">Draw, or leave blank to type.</p></div>';
   var vc=view(u);if(!signed&&!(vc.newRent&&vc.newRent>u.rent))sign='<p class="small muted" style="margin:4px 0 10px">Amounts blank. Download to finish.</p>';
-  box.innerHTML=top+'<div id="n1-pages"></div>'+sign;
+  box.innerHTML=top+'<div id="n1-pages"></div>'+sign;n1Pad();
   var host=$('n1-pages'),w=Math.max(280,Math.min(host.clientWidth||320,820)),dpr=Math.min(window.devicePixelRatio||1,2);
   return Promise.resolve(doc).then(function(doc){var chain=Promise.resolve();
     for(var i=1;i<=doc.numPages;i++)(function(i){chain=chain.then(function(){return doc.getPage(i)}).then(function(pg){var v0=pg.getViewport({scale:1}),vp=pg.getViewport({scale:w/v0.width*dpr}),cv=document.createElement('canvas');
       cv.width=Math.floor(vp.width);cv.height=Math.floor(vp.height);cv.style.cssText='display:block;width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:8px;margin-bottom:8px';cv.setAttribute('role','img');cv.setAttribute('aria-label','Filled N1, page '+i);host.appendChild(cv);
-      return pg.render({canvasContext:cv.getContext('2d'),viewport:vp,annotationMode:3}).promise})})(i);
+      return pg.render({canvasContext:cv.getContext('2d'),viewport:vp,annotationMode:3}).promise.then(function(){if(ink&&ink.pi===i-1&&ink.cv){var q=vp.convertToViewportRectangle(ink.rect);cv.getContext('2d').drawImage(ink.cv,Math.min(q[0],q[2]),Math.min(q[1],q[3]),Math.abs(q[2]-q[0]),Math.abs(q[3]-q[1]))}})})})(i);
     return chain})}
+var n1Ink=null;
+function n1Pad(){var cv=$('n1s-pad');n1Ink=null;if(!cv)return;var x=cv.getContext('2d'),down=false;x.lineWidth=4;x.lineCap='round';x.lineJoin='round';x.strokeStyle='#0a1e6e';
+  var pt=function(e){var r=cv.getBoundingClientRect();return [(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]},grow=function(p){if(!n1Ink)n1Ink={a:p[0],b:p[1],c:p[0],d:p[1]};else{n1Ink.a=Math.min(n1Ink.a,p[0]);n1Ink.b=Math.min(n1Ink.b,p[1]);n1Ink.c=Math.max(n1Ink.c,p[0]);n1Ink.d=Math.max(n1Ink.d,p[1])}};
+  cv.addEventListener('pointerdown',function(e){e.preventDefault();down=true;try{cv.setPointerCapture(e.pointerId)}catch(z){}var p=pt(e);x.beginPath();x.moveTo(p[0],p[1]);x.lineTo(p[0]+0.1,p[1]+0.1);x.stroke();grow(p)});
+  cv.addEventListener('pointermove',function(e){if(!down)return;e.preventDefault();var p=pt(e);x.lineTo(p[0],p[1]);x.stroke();grow(p)});
+  var up=function(){down=false};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up)}
+function n1InkCanvas(){var cv=$('n1s-pad');if(!cv||!n1Ink||(n1Ink.c-n1Ink.a<12&&n1Ink.d-n1Ink.b<12))return null;var m=6,a=Math.max(0,Math.floor(n1Ink.a-m)),b=Math.max(0,Math.floor(n1Ink.b-m)),w=Math.min(cv.width,Math.ceil(n1Ink.c+m))-a,h=Math.min(cv.height,Math.ceil(n1Ink.d+m))-b,o=document.createElement('canvas');o.width=w;o.height=h;o.getContext('2d').drawImage(cv,a,b,w,h,0,0,w,h);return o}
 function n1Send(u,c){if(!n1Doc||n1Doc.id!==u.id||!n1Doc.signed)return;var m=msgText(u,c,'cover'),body=m.b.replace(/\s+$/,'')+'\n'+(u.n1Signer||'')+'\n'+(u.llPhone||'')+'\n',note=function(t){var e=$('n1-send-note');if(e)e.textContent=t},
     after=function(q){var ff=$('fileForm'),fm=$('f-method');if(ff){ff.hidden=false;if(fm&&u.email)fm.value='Email';if(!q){note('Sent? Record it below.');if(ff.scrollIntoView)ff.scrollIntoView({block:'center'})}}},f=null,fb=function(){n1Save();var ml=$('n1-mail'),mr=$('n1-mail-row');if(ml&&mr){ml.href='mailto:?subject='+encodeURIComponent(m.s)+'&body='+encodeURIComponent(body);mr.hidden=false}after(1);note('Downloaded. Attach it to the email.')};
   try{f=new File([n1Doc.bytes],n1Doc.name,{type:'application/pdf'})}catch(e){}
@@ -692,7 +729,9 @@ $('detail').addEventListener('click',function(e){var b=e.target.closest('[data-a
   if(a==='n1save'){n1Save();return}
   if(a==='n1sign'){var sn=$('n1s-name').value.trim(),sp=$('n1s-phone').value.trim(),sw=$('n1s-who').value,sno=function(t){var e=$('n1-sign-note')||$('n1-note');if(e)e.textContent=t};
     if(!sn||!sp){sno('Add the name and phone first.');return}
-    u.n1Signer=sn;u.llPhone=sp;hist(u,'N1 signed by '+sn);n1Fill(u,view(u),function(t){var e=$('n1-note');if(e)e.textContent=t},{name:sn,phone:sp,who:sw});return}
+    u.n1Signer=sn;u.llPhone=sp;hist(u,'N1 signed by '+sn);var sgo={name:sn,phone:sp,who:sw},nsay=function(t){var e=$('n1-note');if(e)e.textContent=t},ic=n1InkCanvas();
+    if(ic&&window.createImageBitmap){createImageBitmap(ic).then(function(bm){sgo.bmp=bm;sgo.cv=ic;n1Fill(u,view(u),nsay,sgo)},function(){n1Fill(u,view(u),nsay,sgo)})}else n1Fill(u,view(u),nsay,sgo);return}
+  if(a==='n1clear'){var pc=$('n1s-pad');if(pc)pc.getContext('2d').clearRect(0,0,pc.width,pc.height);n1Ink=null;return}
   if(a==='n1send'){n1Send(u,view(u));return}
   if(a==='n1close'){var nv=$('n1-view');if(nv){nv.hidden=true;nv.innerHTML=''}return}
   if(a==='n1fill'){var nn=$('n1-name'),na=$('n1-addr'),w=n1Who(u),nm=(nn?nn.value:w.name).trim(),ad=(na?na.value:w.addr).trim(),note=function(t){var e=$('n1-note');if(e)e.textContent=t};
@@ -826,7 +865,33 @@ $('dealGo').addEventListener('click',buildDeal);
 /* Tabs */
 var tabs=[].slice.call(document.querySelectorAll('.tab'));
 tabs.forEach(function(t){t.addEventListener('click',function(){tabs.forEach(function(x){var on=x===t;x.setAttribute('aria-selected',on);$(x.getAttribute('aria-controls')).hidden=!on})})});
-window.SB={stillAsk:stillAsk,hi:hi,canText:CANTEXT,cur:function(){return sel},units:units,view:view,TODAY:TODAY,esc:esc,money:money,fom:fom,open:function(id){sel=id;msg='';renderRadar()},bump:function(){nextId=Math.max.apply(null,units.map(function(u){return u.id}).concat([0]))+1;undoLL={}}};
+
+/* Owner report */
+function repUnits(owner){return units.filter(function(u){return u.side!=='tenant'&&!u.closed&&(!owner||(u.landlord||'')===owner)})}
+function repOwners(){var o={};units.forEach(function(u){if(u.side!=='tenant'&&!u.closed&&u.landlord)o[u.landlord]=1});return Object.keys(o).sort()}
+function repRows(owner){return repUnits(owner).map(function(u){var c=cycle(u,TODAY),hold=u.decision==='HOLD',st=c.status==='served'?'Served':hold?'Hold':u.exempt===true?'Exempt':c.status==='missed'?'Late':(c.status==='red'||c.status==='soon')?'Due':'Planned';
+  return {addr:u.addr,tenant:u.tenant||'',rent:u.rent,end:u.termEnd?fmt(parse(u.termEnd)).slice(4):(u.mtm?'Monthly':''),inc:fmt(c.effective).slice(4),nr:(hold||c.newRent==null)?null:c.newRent,by:c.status==='served'?'':fmt(c.serveBy).slice(4),st:st}})}
+function repText(owner){var r=repRows(owner),t=0,a=0,out=['Rent report'+(owner?', '+owner:''),fmt(TODAY).slice(4),''];
+  r.forEach(function(x){t+=x.rent;a+=(x.nr||x.rent);out.push(x.addr);if(x.tenant)out.push('Tenant: '+x.tenant);out.push('Rent: '+money(x.rent));if(x.end)out.push('Lease end: '+x.end);out.push('Next increase: '+x.inc+(x.nr?', '+money(x.nr):''));if(x.by)out.push('Serve by: '+x.by);out.push('Status: '+x.st);out.push('')});
+  out.push('Units: '+r.length);out.push('Rent now: '+money(t)+' a month');out.push('After increases: '+money(a)+' a month');return out.join('\n')}
+function repHtml(owner){var r=repRows(owner),t=0,a=0;if(!r.length)return '<p class="muted">No units.</p>';
+  var rows=r.map(function(x){t+=x.rent;a+=(x.nr||x.rent);return '<tr><td>'+esc(x.addr)+(x.tenant?'<small class="muted" style="display:block">'+esc(x.tenant)+'</small>':'')+'</td><td class="n">'+money(x.rent)+'</td><td>'+esc(x.end)+'</td><td>'+x.inc+'</td><td class="n">'+(x.nr?money(x.nr):'')+'</td><td>'+x.by+'</td><td>'+x.st+'</td></tr>'}).join('');
+  return '<div id="rep-body"><h3 style="margin:0 0 2px">Rent report</h3><p class="small muted" style="margin:0 0 10px">'+(owner?esc(owner)+' · ':'')+fmt(TODAY).slice(4)+'</p><div style="overflow-x:auto"><table class="tbl" id="rep-tbl"><thead><tr><th>Unit</th><th class="n">Rent</th><th>Lease end</th><th>Next increase</th><th class="n">New rent</th><th>Serve by</th><th>Status</th></tr></thead><tbody>'+rows+'</tbody><tfoot><tr><td>'+r.length+' units</td><td class="n">'+money(t)+'</td><td></td><td></td><td class="n">'+money(a)+'</td><td></td><td></td></tr></tfoot></table></div></div>'}
+var repOwner='';
+function repDraw(){var b=$('repBox'),os=repOwners();if(repOwner&&os.indexOf(repOwner)<0)repOwner='';
+  var pick=os.length>1?'<label class="small muted" for="rep-owner">Owner</label> <select id="rep-owner"><option value="">All</option>'+os.map(function(o){return '<option'+(o===repOwner?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'</select>':'';
+  if(os.length===1&&window.SBROLE!=='landlord')repOwner=os[0];
+  b.innerHTML='<div class="btns" style="margin:0 0 10px;align-items:center">'+pick+'<button class="btn pri" id="rep-send">Send</button><button class="btn" id="rep-copy">Copy</button><button class="btn" id="rep-print">Print</button><button class="btn" id="rep-close">Close</button></div><p class="small muted" id="rep-note" aria-live="polite" style="margin:0 0 8px"></p>'+repHtml(repOwner)}
+$('repBtn').addEventListener('click',function(){var b=$('repBox');b.hidden=!b.hidden;if(!b.hidden)repDraw()});
+$('repBox').addEventListener('change',function(e){if(e.target.id==='rep-owner'){repOwner=e.target.value;repDraw()}});
+$('repBox').addEventListener('click',function(e){var id=e.target.id,say=function(t){var n=$('rep-note');if(n)n.textContent=t},tx;
+  if(id==='rep-close'){$('repBox').hidden=true;return}
+  if(id==='rep-print'){document.body.classList.add('printrep');var off=function(){document.body.classList.remove('printrep');window.removeEventListener('afterprint',off)};window.addEventListener('afterprint',off);window.print();return}
+  if(id==='rep-copy'){tx=repText(repOwner);if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(tx).then(function(){say('Copied.')},function(){say('Copy failed.')});else say('Copy failed.');return}
+  if(id==='rep-send'){tx=repText(repOwner);var sub='Rent report'+(repOwner?', '+repOwner:'');
+    if(navigator.share){navigator.share({title:sub,text:tx}).then(function(){say('')},function(er){if(!er||er.name!=='AbortError')location.href='mailto:?subject='+encodeURIComponent(sub)+'&body='+encodeURIComponent(tx)});return}
+    location.href='mailto:?subject='+encodeURIComponent(sub)+'&body='+encodeURIComponent(tx)}});
+window.SB={repText:repText,repRows:repRows,stillAsk:stillAsk,hi:hi,canText:CANTEXT,cur:function(){return sel},units:units,view:view,TODAY:TODAY,esc:esc,money:money,fom:fom,open:function(id){sel=id;msg='';renderRadar()},bump:function(){nextId=Math.max.apply(null,units.map(function(u){return u.id}).concat([0]))+1;undoLL={}}};
 syncDeal();renderRadar();buildDeal();
 })();
 </script>
