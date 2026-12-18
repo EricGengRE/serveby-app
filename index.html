@@ -612,10 +612,10 @@ function n1Show(doc,u,signed){var box=$('n1-view');if(!box)return Promise.resolv
       return pg.render({canvasContext:cv.getContext('2d'),viewport:vp,annotationMode:3}).promise})})(i);
     return chain})}
 function n1Send(u,c){if(!n1Doc||n1Doc.id!==u.id||!n1Doc.signed)return;var m=msgText(u,c,'cover'),body=m.b.replace(/\s+$/,'')+'\n'+(u.n1Signer||'')+'\n'+(u.llPhone||'')+'\n',note=function(t){var e=$('n1-send-note');if(e)e.textContent=t},
-    after=function(q){var ff=$('fileForm'),fm=$('f-method');if(ff){ff.hidden=false;if(fm&&u.email)fm.value='Email';if(!q){note('Sent? Record it below.');if(ff.scrollIntoView)ff.scrollIntoView({block:'center'})}}},f=null;
+    after=function(q){var ff=$('fileForm'),fm=$('f-method');if(ff){ff.hidden=false;if(fm&&u.email)fm.value='Email';if(!q){note('Sent? Record it below.');if(ff.scrollIntoView)ff.scrollIntoView({block:'center'})}}},f=null,fb=function(){n1Save();var ml=$('n1-mail'),mr=$('n1-mail-row');if(ml&&mr){ml.href='mailto:?subject='+encodeURIComponent(m.s)+'&body='+encodeURIComponent(body);mr.hidden=false}after(1);note('Downloaded. Attach it to the email.')};
   try{f=new File([n1Doc.bytes],n1Doc.name,{type:'application/pdf'})}catch(e){}
-  if(f&&navigator.canShare&&navigator.share&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:m.s,text:body}).then(function(){after()},function(){note('Not sent.')});return}
-  n1Save();var ml=$('n1-mail'),mr=$('n1-mail-row');if(ml&&mr){ml.href='mailto:?subject='+encodeURIComponent(m.s)+'&body='+encodeURIComponent(body);mr.hidden=false}after(1);note('Downloaded. Attach it to the email.')}
+  if(f&&navigator.canShare&&navigator.share&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:m.s,text:body}).then(function(){after()},function(e){if(e&&e.name==='AbortError')note('Not sent.');else fb()});return}
+  fb()}
 function n1Save(){if(!n1Doc)return;var bl=new Blob([n1Doc.bytes],{type:'application/pdf'}),url=URL.createObjectURL(bl),a=document.createElement('a');a.href=url;a.download=n1Doc.name;document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(url)},60000)}
 function msgKinds(u,c){var k=[],ll=(window.SBROLE==='landlord');
   if(u.side==='tenant'){k.push(['client',u.termEnd?'Client: lease end':'Client: N1 check']);return k}
