@@ -142,7 +142,7 @@ footer details.more{background:none}
 .roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
 .role{display:flex;flex-direction:column;gap:4px;padding:20px 16px;text-align:left;font:inherit;color:inherit;cursor:pointer}
 .role b{font-family:var(--display);font-size:1.15rem}.role:hover,.role:focus-visible{border-color:var(--accent);outline:none}
-#roleBtn{padding:4px 12px;font-size:.8rem;border-radius:99px;flex:0 0 auto}
+#roleBtn{padding:4px 12px;font-size:.8rem;border-radius:99px;flex:0 0 auto}#roleBtn:disabled{opacity:1;cursor:default;border-color:transparent}
 body.choosing nav.tabs,body.choosing main,body.choosing footer{display:none}
 body.role-landlord #t-office,body.role-landlord .kinds,body.role-landlord #addFileBtn,body.role-landlord #notes-panel,body.role-landlord #n1sheet,body.role-landlord #today-rows .row .chip,body.role-landlord .manage .kv,body.role-landlord label:has(#n-side),body.role-landlord #p-plans>p,body.role-landlord #p-plans>.panel,body.role-landlord .plans>.plan:not(:nth-child(2)){display:none}
 body.role-landlord .plans{grid-template-columns:minmax(0,420px)}
@@ -178,6 +178,7 @@ body.newpw nav.tabs,body.newpw main,body.newpw footer,body.newpw #p-role,body.ne
   <form id="authForm" class="authbox panel">
     <label>Email<input id="au-email" type="email" autocomplete="email" required></label>
     <label>Password<input id="au-pw" type="password" autocomplete="current-password" minlength="8" required></label>
+    <label id="au-pw2-row" hidden>Password again<input id="au-pw2" type="password" autocomplete="new-password" minlength="8"></label>
     <div id="au-msg" class="note" hidden></div>
     <div class="btns"><button class="btn pri" type="submit" id="au-in">Sign in</button><button class="btn" type="button" id="au-up">Create account</button></div>
     <div><button class="linkbtn" type="button" id="au-forgot">Forgot password</button></div>
@@ -189,6 +190,7 @@ body.newpw nav.tabs,body.newpw main,body.newpw footer,body.newpw #p-role,body.ne
   <h1>New password</h1>
   <form id="newpwForm" class="authbox panel">
     <label>Password<input id="np-pw" type="password" autocomplete="new-password" minlength="8" required></label>
+    <label>Password again<input id="np-pw2" type="password" autocomplete="new-password" minlength="8" required></label>
     <div id="np-msg" class="note" hidden></div>
     <div class="btns"><button class="btn pri" type="submit">Save</button></div>
   </form>
@@ -1515,7 +1517,9 @@ window.SBPAY={agent:'https://buy.stripe.com/test_fZufZhdJZ6AH3Wg7OSgw000',landlo
   function allowed(){if(!plan||!plan.on||!role||!PAY[role])return true;if(left()>0)return true;
     return !!plan.paid&&(plan.plan==='agent'||role==='landlord')}
   function payMsg(t){var m=$('pay-msg');m.textContent=t;m.hidden=!t}
-  function gate(){var open=allowed();b.classList.toggle('paying',!open);$('p-pay').hidden=open;
+  function gate(){var rb=$('roleBtn'),lock=!!(plan&&plan.on&&plan.paid&&role);if(rb&&role){rb.disabled=lock;rb.textContent=(role==='landlord'?'Landlord':'Agent')+(lock?'':' \u00b7 switch')}
+    if(lock&&(plan.plan==='agent'||plan.plan==='landlord')&&role!==plan.plan){window.SBrole.set(plan.plan);return}
+    var open=allowed();b.classList.toggle('paying',!open);$('p-pay').hidden=open;
     if(!open){$('pay-title').textContent=plan.paid?'Agent plan needed':'Trial ended';$('pay-plan').textContent=price(role);$('pay-go').href=link(role);window.scrollTo(0,0)}
     var pb=$('planBtn');if(!pb)return;if(!plan||!plan.on||!role||!PAY[role]){pb.hidden=true;return}
     pb.hidden=false;var d=left();
@@ -1545,9 +1549,10 @@ window.SBPAY={agent:'https://buy.stripe.com/test_fZufZhdJZ6AH3Wg7OSgw000',landlo
       getPlan(back).then(function(p){if(back&&p&&p.on&&!p.paid)setTimeout(function(){getPlan(true)},22000)});
     },function(e){b.classList.add('authing');$('p-auth').hidden=false;$('outBtn').hidden=true;say('Could not open your files: '+e.message,true)})}
   if(!store){say('Could not load the sign-in service. Check your connection and reload.',true);return}
-  function go(up){var e=$('au-email').value.trim(),p=$('au-pw').value;if(!e||p.length<8){say('Enter your email and a password of 8 or more characters.',true);return}
+  function go(up){var e=$('au-email').value.trim(),p=$('au-pw').value,r2=$('au-pw2-row'),p2=$('au-pw2');if(!e||p.length<8){say('Enter your email and a password of 8 or more characters.',true);return}
+    if(up){if(r2.hidden){r2.hidden=false;say('Enter the password again.');p2.focus();return}if(p!==p2.value){say('Passwords differ.',true);return}}else{r2.hidden=true;p2.value=''}
     say(up?'Creating your account':'Signing in');
-    (up?store.signUp(e,p):store.signIn(e,p)).then(function(r){if(r&&r.confirm){say('Check your email for a confirmation link, then sign in here.');return}say('');$('au-pw').value='';enter()},function(err){say(err.message,true)})}
+    (up?store.signUp(e,p):store.signIn(e,p)).then(function(r){if(r&&r.confirm){$('au-pw2').value='';$('au-pw2-row').hidden=true;say('Check your email for a confirmation link, then sign in here.');return}say('');$('au-pw').value='';$('au-pw2').value='';$('au-pw2-row').hidden=true;enter()},function(err){say(err.message,true)})}
   var pc=$('pay-check');if(pc)pc.addEventListener('click',function(){payMsg('Checking');getPlan(true).then(function(p){payMsg(p&&p.paid?'':'No payment found yet. Try again in a minute.')})});
   var pl=$('planBtn');if(pl)pl.addEventListener('click',function(){var u=plan&&plan.paid?PAY.portal:link(role);if(u)location.href=u});
   var fg=$('au-forgot');if(fg)fg.addEventListener('click',function(){var e=$('au-email').value.trim();if(!e){say('Enter your email first.',true);return}
@@ -1555,8 +1560,8 @@ window.SBPAY={agent:'https://buy.stripe.com/test_fZufZhdJZ6AH3Wg7OSgw000',landlo
     store.reset(e).then(function(){say('Check your email for a reset link.')},function(err){say(err.message,true)})});
   function npSay(t,bad){var m=$('np-msg');m.textContent=t;m.className='note'+(bad?' red':' ok');m.hidden=!t}
   if(store.onRecovery)store.onRecovery(function(){b.classList.add('newpw');$('p-newpw').hidden=false;window.scrollTo(0,0)});
-  $('newpwForm').addEventListener('submit',function(ev){ev.preventDefault();var p=$('np-pw').value;if(p.length<8){npSay('8 or more characters.',true);return}npSay('Saving');
-    store.setPassword(p).then(function(){$('np-pw').value='';npSay('');b.classList.remove('newpw');$('p-newpw').hidden=true},function(err){npSay(err.message,true)})});
+  $('newpwForm').addEventListener('submit',function(ev){ev.preventDefault();var p=$('np-pw').value;if(p.length<8){npSay('8 or more characters.',true);return}if(p!==$('np-pw2').value){npSay('Passwords differ.',true);return}npSay('Saving');
+    store.setPassword(p).then(function(){$('np-pw').value='';$('np-pw2').value='';npSay('');b.classList.remove('newpw');$('p-newpw').hidden=true},function(err){npSay(err.message,true)})});
   var cs=$('calSub'),cbx=$('calBox');
   function calShow(u){cbx.hidden=false;cbx.innerHTML='<div class="btns"><a class="btn pri" id="cal-open" href="webcal:'+u+'">Open in calendar</a><button class="btn" id="cal-copy" type="button">Copy link</button><button class="btn" id="cal-new" type="button">New link</button></div><p class="small muted" id="cal-note" style="margin-top:6px" aria-live="polite">Updates by itself. Keep the link private.</p>';cbx.dataset.u='https:'+u}
   function calFail(){cbx.hidden=false;cbx.innerHTML='<p class="small muted">'+(store.calLink?'Not ready yet. Use Add to calendar.':'Not available here.')+'</p>'}
@@ -1587,6 +1592,7 @@ window.SBPAY={agent:'https://buy.stripe.com/test_fZufZhdJZ6AH3Wg7OSgw000',landlo
   window.SBguide=guide;
   $('authForm').addEventListener('submit',function(ev){ev.preventDefault();go(false)});
   $('au-up').addEventListener('click',function(){go(true)});
+  $('au-pw2').addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();go(true)}});
   $('outBtn').addEventListener('click',function(){clearTimeout(timer);var done=function(){location.reload()};
     var d=snap(),s=sig(d);(ready&&role&&s!==last?store.save(role,d,remind):Promise.resolve()).then(function(){return store.signOut()}).then(done,done)});
   store.session().then(function(u){if(u)enter()},function(){});
