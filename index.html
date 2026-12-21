@@ -81,6 +81,8 @@ section[role=tabpanel]{display:flex;flex-direction:column;gap:20px}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
 .btn{font:inherit;font-weight:600;font-size:.88rem;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
 .btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.qrow{border-bottom:1px solid var(--line)}.qrow:last-child{border-bottom:0}.qrow .row{border-bottom:0;padding-bottom:6px}.qrow .qa{padding:0 16px 12px}.qa .grid{margin-top:10px}.qa .err{color:var(--danger);font-size:.85rem;margin-top:6px}.qundo{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:12px 16px 0}
+@media (max-width:560px){.qrow .qa{padding:0 12px 12px}.qundo{margin:12px 12px 0}}
 .note{padding:10px 12px;border-radius:8px;background:var(--sunk);font-size:.88rem}
 .note.red{background:var(--danger-soft);color:var(--danger)} .note.ok{background:var(--ok-soft);color:var(--ok)} .note.warn{background:var(--warn-soft);color:var(--warn)}
 form.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
@@ -544,7 +546,25 @@ var sel=1, nextId=8, msg='';
 function view(u){var c=cycle(u,TODAY);if(u.side==='tenant'){c.status='tenant';if(u.termEnd){c.checkIn=addDays(parse(u.termEnd),-120)}else{c.mtm=true;c.checkIn=addDays(c.anniv,-90)}}if(u.closed)c.status='closed';return c}
 var CANTEXT=/iPhone|iPad|Android|Macintosh/.test(navigator.userAgent);
 function stillAsk(u){return !u.closed&&!!u.termEnd&&!u.mtm&&parse(u.termEnd)<TODAY}
-function stillBox(u){return stillAsk(u)?'<div class="note warn"><b>Term ended '+fmt(parse(u.termEnd)).slice(4)+'.</b> Still renting?<div class="btns" style="margin-top:8px"><button class="btn pri" data-act="mtm">Renting</button><button class="btn" data-act="ended">Ended</button></div></div>':''}
+function stillQ(u){return u.side==='tenant'?'Still renting?':'Still renting at '+money(u.rent).replace(/\.00$/,'')+'?'}
+/* One question, answered from the list or the file: Yes, New rent (rent and the date it started), or Ended. */
+function stillBtns(u,on,err,v){v=v||{};return '<div class="btns"><button type="button" class="btn pri" data-act="mtm" data-u="'+u.id+'">Yes</button>'+(u.side==='tenant'?'':'<button type="button" class="btn" data-act="newrent" data-u="'+u.id+'" aria-expanded="'+!!on+'">New rent</button>')+'<button type="button" class="btn" data-act="ended" data-u="'+u.id+'">Ended</button></div>'
+  +(on&&u.side!=='tenant'?'<div class="grid"><label>New rent<input class="sq-r" type="number" min="1" step="0.01" inputmode="decimal" value="'+esc(v.r||'')+'"></label><label>Since<input class="sq-d" type="date" max="'+iso(TODAY)+'" value="'+esc(v.d||'')+'"></label></div>'+(err?'<div class="err" role="alert">'+esc(err)+'</div>':'')+'<div class="btns" style="margin-top:10px"><button type="button" class="btn pri" data-act="saverent" data-u="'+u.id+'">Save</button></div>':'')}
+var stillNew=0,stillErr='',stillV=null;
+function stillBox(u){return stillAsk(u)?'<div class="note warn qa"><b>Term ended '+fmt(parse(u.termEnd)).slice(4)+'.</b> '+stillQ(u)+'<div style="margin-top:8px">'+stillBtns(u,stillNew===u.id,stillErr,stillV)+'</div></div>':''}
+function stillAct(u,a,box){if(!u)return '';
+  if(a==='newrent'){stillNew=stillNew===u.id?0:u.id;stillErr='';stillV=null;return ''}
+  var before=JSON.stringify(u),done='';
+  if(a==='mtm'){u.mtm=true;if(u.side==='tenant'){u.termWas=u.termEnd;u.termEnd=null}hist(u,'Still renting. Month to month');done='still renting'}
+  else if(a==='ended'){u.closed=true;hist(u,'Tenancy ended. File closed');done='closed'}
+  else if(a==='saverent'){var re=box.querySelector('.sq-r'),de=box.querySelector('.sq-d'),n=+re.value,d=de.value;stillV={r:re.value,d:d};
+    stillErr=!(n>0)?'Enter the rent.':!d?'Enter the date it started.':parse(d)>TODAY?'That date is in the future.':parse(d)<parse(u.leaseStart)?'That date is before the lease started.':'';
+    if(stillErr)return '';
+    u.rent=round2(n);u.rentSince=d;u.lastEffective=d;u.mtm=true;u.decision=null;u.stage='PLANNED';u.proof=false;hist(u,'Still renting. Rent '+money(n)+' since '+fmt(parse(d)).slice(4));done='rent updated'}
+  stillNew=0;stillErr='';stillV=null;
+  if(done&&JSON.stringify(u)!==before)(undoLL[u.id]=undoLL[u.id]||[]).push(before);
+  return done}
+function undoOne(u){var st=undoLL[u.id];if(st&&st.length){var o=JSON.parse(st.pop());Object.keys(u).forEach(function(k){delete u[k]});Object.keys(o).forEach(function(k){u[k]=o[k]})}}
 function hist(u,t){if(u.exempt===true)t=String(t).replace(/\bN1\b/g,'N2');u.history.push({d:iso(TODAY),t:t})}
 function histHtml(u){if(!u.history||!u.history.length)return '';var a=u.history.slice().reverse();
   return '<div><span class="label">Decision history</span><div class="timeline" style="margin-top:6px">'+a.map(function(x,i){return '<div class="tl'+(i?' past':'')+'"><span class="d">'+fmt(parse(x.d)).slice(4)+'</span><span class="t">'+esc(x.t)+(i?'':' <span class="chip acc">Current</span>')+'</span></div>'}).join('')+'</div></div>'}
@@ -574,7 +594,7 @@ function renderDetail(){
   var stages=['PLANNED','DRAFTED','SERVED'], si=stages.indexOf(u.stage);
   var h='<div class="hd"><div><h2>'+esc(u.addr)+'</h2><span class="small muted">'+esc(u.tenant)+((window.SBROLE==='landlord')?'':' · owner '+esc(u.landlord)+' · agent '+esc(u.agent))+'</span></div><span class="chip '+L[1]+'">'+L[0]+'</span></div><div class="bd">';
   h+=stillBox(u);
-  if(c.missed&&u.decision!=='HOLD') h+='<div class="note red">Missed the '+fmt(c.anniv).slice(4)+' window. Earliest increase now '+fmt(c.effective).slice(4)+'.'+(c.forgoneDollars?' About '+money(c.forgoneDollars)+' lost.':'')+'</div>';
+  if(c.missed&&u.decision!=='HOLD'&&!stillAsk(u)) h+='<div class="note red">Missed the '+fmt(c.anniv).slice(4)+' window. Earliest increase now '+fmt(c.effective).slice(4)+'.'+(c.forgoneDollars?' About '+money(c.forgoneDollars)+' lost.':'')+'</div>';
   var quiet=c.left>120&&u.stage==='PLANNED'&&u.decision!=='HOLD'&&!c.missed;
   var nx=(u.stage==='SERVED'&&u.proof)?['Nothing to do. The new rent takes effect '+fmt(c.effective).slice(4)+'.','']:u.decision==='HOLD'?['On hold this year','Re-check the market on '+fmt(c.review).slice(4)]:u.stage==='DRAFTED'?['Prepare the N1, serve it, then upload the served copy','Serve by '+fmt(c.serveBy)+'. ServeBy does not send the notice.']:quiet?['Nothing due yet','Rent increase dates open '+fmt(addDays(c.serveBy,-120)).slice(4)+', 120 days before the serve-by date']:[((window.SBROLE==='landlord')?'Decide: increase or hold':'Get the owner\'s decision: increase or hold'),'Review by '+fmt(c.review).slice(4)+'. Serve by '+fmt(c.serveBy)];
   h+='<div class="nextbox'+(c.status==='missed'||c.status==='red'?' red':'')+'"><span class="label">Do this next</span><b>'+nx[0]+'</b>'+(nx[1]?'<span class="small muted">'+nx[1]+'</span>':'')+'</div>'+(undoLL[u.id]&&undoLL[u.id].length?'<div class="btns"><button class="btn" data-act="undo">Undo the last step</button></div>':'');
@@ -724,7 +744,8 @@ function renderOffice(){
 }
 $('rows').addEventListener('click',function(e){var r=e.target.closest('.row');if(!r)return;sel=+r.dataset.id;msg='';renderRadar();if(window.innerWidth<=860)$('detail').scrollIntoView({behavior:'smooth',block:'start'})});
 $('detail').addEventListener('click',function(e){var b=e.target.closest('[data-act]');if(!b)return;e.preventDefault();var u=units.filter(function(x){return x.id===sel})[0],a=b.dataset.act;msg='';
-  if(a==='undo'){var st=undoLL[u.id];if(st&&st.length){var o=JSON.parse(st.pop());Object.keys(u).forEach(function(k){delete u[k]});Object.keys(o).forEach(function(k){u[k]=o[k]})}renderRadar();return}
+  if(a==='undo'){undoOne(u);renderRadar();return}
+  if(a==='mtm'||a==='ended'||a==='newrent'||a==='saverent'){stillAct(u,a,b.closest('.qa'));renderRadar();return}
   if(a==='n1chk'){n1res[u.id]=checkN1(u);renderRadar();return}
   if(a==='msg'){var mk=b.dataset.arg;msgOpen=(msgOpen&&msgOpen.id===u.id&&msgOpen.k===mk)?null:{id:u.id,k:mk};renderDetail();return}
   if(a==='msgcopy'){var tx=$('msg-body'),nt=$('msg-note'),done=function(){nt.textContent='Copied'},sel0=function(){tx.focus();tx.select();try{document.execCommand('copy');done()}catch(er){nt.textContent='Select the text and copy'}};
@@ -748,8 +769,6 @@ $('detail').addEventListener('click',function(e){var b=e.target.closest('[data-a
   if(a==='draft'){u.decision='INCREASE';u.stage='DRAFTED';hist(u,((window.SBROLE==='landlord')?'Decided: increase':'Owner instructed: increase')+'. N1 to prepare')}
   else if(a==='hold'){u.decision='HOLD';hist(u,'Owner decided: hold this year')}
   else if(a==='plan'){u.decision=null;u.stage='PLANNED';hist(u,'Decision reopened')}
-  else if(a==='mtm'){u.mtm=true;if(u.side==='tenant'){u.termWas=u.termEnd;u.termEnd=null}hist(u,'Still renting. Month to month')}
-  else if(a==='ended'){u.closed=true;hist(u,'Tenancy ended. File closed')}
   else if(a==='say'){msg='Still open. Attach the served copy to close it.'}
   else if(a==='file'){$('fileForm').hidden=false;return}
   else if(a==='save'){var c=cycle(u,TODAY),m=$('f-method').value,sd=$('f-date').value?parse($('f-date').value):TODAY,dd=m==='Mail'?addDays(sd,5):sd;
@@ -926,7 +945,7 @@ $('repBox').addEventListener('click',function(e){var id=e.target.id,say=function
   if(id==='rep-send'){tx=repText(repOwner);var sub='Rent report'+(repOwner?', '+repOwner:'');
     if(navigator.share){navigator.share({title:sub,text:tx}).then(function(){say('')},function(er){if(!er||er.name!=='AbortError')location.href='mailto:?subject='+encodeURIComponent(sub)+'&body='+encodeURIComponent(tx)});return}
     location.href='mailto:?subject='+encodeURIComponent(sub)+'&body='+encodeURIComponent(tx)}});
-window.SB={sameAddr:sameAddr,repText:repText,repRows:repRows,stillAsk:stillAsk,hi:hi,canText:CANTEXT,cur:function(){return sel},units:units,view:view,TODAY:TODAY,esc:esc,money:money,fom:fom,open:function(id){sel=id;msg='';renderRadar()},bump:function(){nextId=Math.max.apply(null,units.map(function(u){return u.id}).concat([0]))+1;undoLL={}}};
+window.SB={stillQ:stillQ,stillHtml:function(u){return stillBtns(u,stillNew===u.id,stillErr,stillV)},stillDo:function(id,a,box){var u=units.filter(function(x){return x.id===id})[0],m=stillAct(u,a,box);renderRadar();return m},undoOne:function(id){var u=units.filter(function(x){return x.id===id})[0];if(u)undoOne(u);renderRadar()},sameAddr:sameAddr,repText:repText,repRows:repRows,stillAsk:stillAsk,hi:hi,canText:CANTEXT,cur:function(){return sel},units:units,view:view,TODAY:TODAY,esc:esc,money:money,fom:fom,open:function(id){sel=id;msg='';renderRadar()},bump:function(){nextId=Math.max.apply(null,units.map(function(u){return u.id}).concat([0]))+1;undoLL={}}};
 syncDeal();renderRadar();buildDeal();
 })();
 </script>
@@ -1010,7 +1029,7 @@ function deadlines(f){var o=[],st=stage(f),x;if(f.closed)return o;if(f.kind==='r
   return o.sort(function(a,b){return (parse(a.d)-parse(b.d))||((b.hard||0)-(a.hard||0))})}
 function llDeadlines(u){var l=llDl0(u);if(u.exempt===true)l.forEach(function(x){if(x.t)x.t=String(x.t).replace(/\bN1\b/g,'N2')});return l.sort(function(a,b){return parse(a.d)-parse(b.d)})}
 function llDl0(u){var c=S.view(u),o=[];if(u.closed)return o;
-  if(stillAsk(u)){o.push({d:iso(T),t:'Still renting?',q:1});if(u.side==='tenant')return o}
+  if(stillAsk(u)){o.push({d:iso(T),t:S.stillQ(u),q:1});if(u.side==='tenant')return o}
   if(u.side==='tenant'){var an=addMonths(parse(u.leaseStart),12);while(an<T)an=addMonths(an,12);o.push({d:iso(an),t:'Check the landlord paid interest on the last-month deposit'})}
   if(u.side==='tenant'&&!u.termEnd){o.push({d:iso(c.checkIn),t:'Ask your client whether a landlord N1 arrived'});return o}
   if(u.side==='tenant'){o.push({d:iso(c.checkIn),t:'Lease-end conversation with your client'},{d:iso(addDays(parse(u.termEnd),-60)),t:'Last day for your client\'s N9',hard:1});return o}
@@ -1229,13 +1248,15 @@ function fileNexts(){var o=[];
   S.units.forEach(function(u){if(u.closed)return;if((window.SBROLE==='landlord')&&u.side==='tenant')return;o.push({n:next(llDeadlines(u)),who:u.addr,client:u.side==='tenant'?u.tenant:'owner '+u.landlord,kind:u.side==='tenant'?'tenant':'landlord',id:u.id,agent:u.agent})});
   if(!(window.SBROLE==='landlord'))files.forEach(function(f){if(f.closed)return;o.push({n:next(deadlines(f)),who:f.addr,client:f.client,kind:f.kind,id:f.id,agent:f.agent})});
   return o}
+var todayMsg=null;
 function renderToday(){var all=fileNexts(),g=[[],[],[]],quiet=0;
   all.forEach(function(x){if(!x.n){quiet++;return}var k=daysBetween(T,parse(x.n.d));if(k<=0)g[0].push(x);else if(k<=7)g[1].push(x);else if(k<=30)g[2].push(x);else quiet++});
   g.forEach(function(a){a.sort(function(p,q){return parse(p.n.d)-parse(q.n.d)})});
   $('today-counts').innerHTML='<span class="chip red num">'+g[0].length+' now</span><span class="chip warn num">'+g[1].length+' this week</span><span class="chip num">'+g[2].length+' later</span><span class="chip ok num">'+quiet+' quiet</span>';
   var names=['Needs you now','This week','Later this month'];
-  $('today-rows').innerHTML=g.map(function(a,i){if(!a.length)return '';return '<div class="grp">'+names[i]+'</div>'+a.map(function(x){var over=daysBetween(T,parse(x.n.d))<0;
-    return '<button class="row" data-kind="'+x.kind+'" data-id="'+x.id+'"><span class="addr">'+esc(x.who)+'</span><span class="when num small">'+(over?'Was due ':'')+f4(x.n.d)+'</span><span class="small">'+esc(x.n.t)+'</span><span class="when"><span class="chip '+(i===0?'red':'')+'">'+KIND[x.kind]+'</span></span><span class="small muted">'+esc(x.client)+'</span></button>'}).join('')}).join('')||'<p class="muted" style="padding:16px">Nothing due in 30 days.</p>'}
+  $('today-rows').innerHTML=(todayMsg?'<div class="note ok qundo" role="status"><span>'+esc(todayMsg.t)+'</span><button type="button" class="btn" data-qundo="'+todayMsg.id+'">Undo</button></div>':'')+(g.map(function(a,i){if(!a.length)return '';return '<div class="grp">'+names[i]+'</div>'+a.map(function(x){var over=daysBetween(T,parse(x.n.d))<0;
+    var qu=x.n.q?S.units.filter(function(u){return u.id===x.id})[0]:null;
+    return (qu?'<div class="qrow">':'')+'<button class="row" data-kind="'+x.kind+'" data-id="'+x.id+'"><span class="addr">'+esc(x.who)+'</span><span class="when num small">'+(qu?'Term ended '+f4(qu.termEnd):(over?'Was due ':'')+f4(x.n.d))+'</span><span class="small">'+esc(x.n.t)+'</span><span class="when"><span class="chip '+(i===0?'red':'')+'">'+KIND[x.kind]+'</span></span><span class="small muted">'+esc(x.client)+'</span></button>'+(qu?'<div class="qa">'+S.stillHtml(qu)+'</div></div>':'')}).join('')}).join('')||'<p class="muted" style="padding:16px">Nothing due in 30 days.</p>')}
 function renderOffice(){var by={};fileNexts().forEach(function(x){var a=by[x.agent]||(by[x.agent]={f:0,now:0,week:0});a.f++;if(x.n){var k=daysBetween(T,parse(x.n.d));if(k<=0)a.now++;else if(k<=7)a.week++}});
   var proof={};S.units.forEach(function(u){if(u.stage==='DRAFTED'&&!u.proof)proof[u.agent]=(proof[u.agent]||0)+1});files.forEach(function(f){if(f.deal&&!f.deal.depositProof)proof[f.agent]=(proof[f.agent]||0)+1;if(f.kind==='seller'&&!f.consent.given)proof[f.agent]=(proof[f.agent]||0)+1});
   $('officeTbl').innerHTML='<thead><tr><th>Agent</th><th class="n">Files</th><th class="n">Need action now</th><th class="n">This week</th><th class="n">Proof or consent missing</th></tr></thead><tbody>'+Object.keys(by).sort().map(function(k){var a=by[k];return '<tr><td>'+esc(k)+'</td><td class="n">'+a.f+'</td><td class="n">'+(a.now?'<span class="chip red">'+a.now+'</span>':'0')+'</td><td class="n">'+(a.week?'<span class="chip warn">'+a.week+'</span>':'0')+'</td><td class="n">'+(proof[k]||0)+'</td></tr>'}).join('')+'</tbody>'}
@@ -1286,7 +1307,12 @@ var SUBS=['radar','seller','buyer','renter','investor'],shown='radar';
 function showKind(k,adding){shown=k;SUBS.forEach(function(s){$('p-'+s).hidden=adding||s!==k;var c=$('chip-'+s);if(c&&c.className!==undefined)c.className='btn'+(s===k&&!adding?' pri':'')});$('p-deal').hidden=!adding}
 SUBS.forEach(function(s){$('chip-'+s).addEventListener('click',function(){showKind(s,false)})});
 $('addFileBtn').addEventListener('click',function(){showKind(shown,$('p-deal').hidden)});
-$('today-rows').addEventListener('click',function(e){var r=e.target.closest('.row');if(!r)return;var k=r.dataset.kind,id=+r.dataset.id,t=$('t-files');
+$('today-rows').addEventListener('click',function(e){var q=e.target.closest('[data-qundo]'),b=e.target.closest('.qa [data-act]');
+  if(q){todayMsg=null;S.undoOne(+q.dataset.qundo);return}
+  if(!b)return;var id=+b.dataset.u,a=b.dataset.act,u=S.units.filter(function(x){return x.id===id})[0],m=S.stillDo(id,a,b.closest('.qa'));
+  if(m)todayMsg={id:id,t:u.addr+': '+m+'.'};renderToday();
+  var f=a==='newrent'||a==='saverent'?$('today-rows').querySelector('.sq-r'):null;if(f)f.focus()});
+$('today-rows').addEventListener('click',function(e){var r=e.target.closest('.row');if(!r)return;todayMsg=null;var k=r.dataset.kind,id=+r.dataset.id,t=$('t-files');
   if(k==='landlord'||k==='tenant'){S.open(id);showKind('radar',false)}else{sel[k]=id;msg[k]='';({seller:renderSeller,buyer:renderBuyer,renter:renderRenter,investor:renderInvestor})[k]();showKind(k,false)}
   if(t&&t.click)t.click();if(window.scrollTo)window.scrollTo(0,0)});
 [['seller',renderSeller,actSeller],['buyer',renderBuyer,actBuyer],['renter',renderRenter,actRenter],['investor',renderInvestor,actInvestor]].forEach(function(x){
