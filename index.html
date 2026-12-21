@@ -461,6 +461,7 @@ function cycle(u,today){
     if(lastFridayOnOrBefore(addDays(effective,-91))<today) effective=addMonths(effective,1);
     forgone=monthsBetween(anniv,effective);
   }
+  if(!served&&u.decision==='HOLD'&&u.holdTo){effective=parse(u.holdTo);missed=false;forgone=0}
   var statutory=addDays(effective,-90), serveBy=lastFridayOnOrBefore(addDays(statutory,-1));
   var year=effective.getUTCFullYear(), g=GUIDE[year];
   var capped=u.exempt!==true;
@@ -565,6 +566,10 @@ function stillAct(u,a,box){if(!u)return '';
   if(done&&JSON.stringify(u)!==before)(undoLL[u.id]=undoLL[u.id]||[]).push(before);
   return done}
 function undoOne(u){var st=undoLL[u.id];if(st&&st.length){var o=JSON.parse(st.pop());Object.keys(u).forEach(function(k){delete u[k]});Object.keys(o).forEach(function(k){u[k]=o[k]})}}
+/* Hold skips one increase. The next window is the anniversary after it, and the decision reopens 120 days before its serve-by date. */
+function holdNext(u){var c=cycle(u,TODAY),e=c.anniv,by=function(d){return lastFridayOnOrBefore(addDays(d,-91))};if(!c.missed)e=addMonths(e,12);while(by(e)<TODAY)e=addMonths(e,12);return iso(e)}
+function holdTick(){units.forEach(function(u){if(u.closed||u.decision!=='HOLD'||u.side==='tenant')return;if(!u.holdTo)u.holdTo=holdNext(u);
+  if(cycle(u,TODAY).left<=120){if(!u.rentSince)u.rentSince=u.lastEffective;u.lastEffective=iso(addMonths(parse(u.holdTo),-12));delete u.holdTo;u.decision=null;u.stage='PLANNED';hist(u,'Next window open')}})}
 function hist(u,t){if(u.exempt===true)t=String(t).replace(/\bN1\b/g,'N2');u.history.push({d:iso(TODAY),t:t})}
 function histHtml(u){if(!u.history||!u.history.length)return '';var a=u.history.slice().reverse();
   return '<div><span class="label">Decision history</span><div class="timeline" style="margin-top:6px">'+a.map(function(x,i){return '<div class="tl'+(i?' past':'')+'"><span class="d">'+fmt(parse(x.d)).slice(4)+'</span><span class="t">'+esc(x.t)+(i?'':' <span class="chip acc">Current</span>')+'</span></div>'}).join('')+'</div></div>'}
@@ -573,6 +578,7 @@ function $(id){return document.getElementById(id)}
 var openLL=false,undoLL={};
 
 function renderRadar(){
+  holdTick();
   var cs=units.filter(function(u){return !(window.SBROLE==='landlord')||u.side!=='tenant'}).map(function(u){return {u:u,c:view(u)}});
   cs.sort(function(a,b){var r={missed:0,red:1,soon:2,planned:3,tenant:4,hold:5,served:6,closed:7};return r[a.c.status]-r[b.c.status]||a.c.serveBy-b.c.serveBy});
   if(window.SBsort==='addr')cs.sort(function(a,b){return String(a.u.addr).localeCompare(String(b.u.addr),undefined,{numeric:true,sensitivity:'base'})});
@@ -581,7 +587,7 @@ function renderRadar(){
   var unproved=cs.filter(function(x){return x.u.stage==='DRAFTED'&&!x.u.proof}).length;
   $('counts').innerHTML='<span class="chip red num">'+(n('missed')+n('red'))+' now</span><span class="chip warn num">'+n('soon')+' due within 30 days</span><span class="chip num">'+unproved+' not served yet</span><span class="chip ok num">'+n('served')+' served and filed</span>';
   $('rows').innerHTML=cs.map(function(x){var L=LABEL[x.c.status];
-    return '<button class="row" data-id="'+x.u.id+'" aria-current="'+(x.u.id===sel)+'"><span class="addr">'+esc(x.u.addr)+'</span><span class="when num small">'+(x.c.status==='closed'?'Closed file':stillAsk(x.u)?'Still renting?':x.c.status==='tenant'?(x.c.mtm?'Month to month · N1 watch ':'Check in by ')+fmt(x.c.checkIn):x.c.status==='served'?'Effective '+fmt(x.c.effective):'Serve by '+fmt(x.c.serveBy))+'</span><span class="small muted">'+esc(x.u.tenant)+' · '+money(x.u.rent)+' · since '+MON[parse(x.u.leaseStart).getUTCMonth()]+' '+parse(x.u.leaseStart).getUTCFullYear()+'</span><span class="when"><span class="chip '+L[1]+'">'+L[0]+'</span></span></button>'}).join('');
+    return '<button class="row" data-id="'+x.u.id+'" aria-current="'+(x.u.id===sel)+'"><span class="addr">'+esc(x.u.addr)+'</span><span class="when num small">'+(x.c.status==='closed'?'Closed file':stillAsk(x.u)?'Still renting?':x.c.status==='tenant'?(x.c.mtm?'Month to month · N1 watch ':'Check in by ')+fmt(x.c.checkIn):x.c.status==='served'?'Effective '+fmt(x.c.effective):x.c.status==='hold'?'Next review '+fmt(x.c.review).slice(4):'Serve by '+fmt(x.c.serveBy))+'</span><span class="small muted">'+esc(x.u.tenant)+' · '+money(x.u.rent)+' · since '+MON[parse(x.u.leaseStart).getUTCMonth()]+' '+parse(x.u.leaseStart).getUTCFullYear()+'</span><span class="when"><span class="chip '+L[1]+'">'+L[0]+'</span></span></button>'}).join('');
   renderDetail();renderOffice();if(window.SBrefresh)window.SBrefresh();
 }
 function renderDetail(){
@@ -596,7 +602,7 @@ function renderDetail(){
   h+=stillBox(u);
   if(c.missed&&u.decision!=='HOLD'&&!stillAsk(u)) h+='<div class="note red">Missed the '+fmt(c.anniv).slice(4)+' window. Earliest increase now '+fmt(c.effective).slice(4)+'.'+(c.forgoneDollars?' About '+money(c.forgoneDollars)+' lost.':'')+'</div>';
   var quiet=c.left>120&&u.stage==='PLANNED'&&u.decision!=='HOLD'&&!c.missed;
-  var nx=(u.stage==='SERVED'&&u.proof)?['Nothing to do. The new rent takes effect '+fmt(c.effective).slice(4)+'.','']:u.decision==='HOLD'?['On hold this year','Re-check the market on '+fmt(c.review).slice(4)]:u.stage==='DRAFTED'?['Prepare the N1, serve it, then upload the served copy','Serve by '+fmt(c.serveBy)+'. ServeBy does not send the notice.']:quiet?['Nothing due yet','Rent increase dates open '+fmt(addDays(c.serveBy,-120)).slice(4)+', 120 days before the serve-by date']:[((window.SBROLE==='landlord')?'Decide: increase or hold':'Get the owner\'s decision: increase or hold'),'Review by '+fmt(c.review).slice(4)+'. Serve by '+fmt(c.serveBy)];
+  var nx=(u.stage==='SERVED'&&u.proof)?['Nothing to do. The new rent takes effect '+fmt(c.effective).slice(4)+'.','']:u.decision==='HOLD'?['On hold this year','Next review '+fmt(c.review).slice(4)+'. Serve by '+fmt(c.serveBy)]:u.stage==='DRAFTED'?['Prepare the N1, serve it, then upload the served copy','Serve by '+fmt(c.serveBy)+'. ServeBy does not send the notice.']:quiet?['Nothing due yet','Rent increase dates open '+fmt(addDays(c.serveBy,-120)).slice(4)+', 120 days before the serve-by date']:[((window.SBROLE==='landlord')?'Decide: increase or hold':'Get the owner\'s decision: increase or hold'),'Review by '+fmt(c.review).slice(4)+'. Serve by '+fmt(c.serveBy)];
   h+='<div class="nextbox'+(c.status==='missed'||c.status==='red'?' red':'')+'"><span class="label">Do this next</span><b>'+nx[0]+'</b>'+(nx[1]?'<span class="small muted">'+nx[1]+'</span>':'')+'</div>'+(undoLL[u.id]&&undoLL[u.id].length?'<div class="btns"><button class="btn" data-act="undo">Undo the last step</button></div>':'');
   var ln=(u.log&&u.log.length)?u.log[u.log.length-1]:(u.prior||null),since=u.rentSince||u.lastEffective,served=u.stage==='SERVED'&&u.proof,up=c.newRent?round2(c.newRent-u.rent):0;
   h+='<div class="kv glance"><div><span class="label">Current rent</span><b class="num">'+money(u.rent)+'</b><span class="small muted">Since '+fmt(parse(since)).slice(4)+'</span></div>'
@@ -767,8 +773,8 @@ $('detail').addEventListener('click',function(e){var b=e.target.closest('[data-a
   if(a==='msgmail'){location.href='mailto:?subject='+encodeURIComponent($('msg-subj').value)+'&body='+encodeURIComponent($('msg-body').value);return}
   var before=JSON.stringify(u);
   if(a==='draft'){u.decision='INCREASE';u.stage='DRAFTED';hist(u,((window.SBROLE==='landlord')?'Decided: increase':'Owner instructed: increase')+'. N1 to prepare')}
-  else if(a==='hold'){u.decision='HOLD';hist(u,'Owner decided: hold this year')}
-  else if(a==='plan'){u.decision=null;u.stage='PLANNED';hist(u,'Decision reopened')}
+  else if(a==='hold'){u.holdTo=holdNext(u);u.decision='HOLD';hist(u,'Owner decided: hold this year')}
+  else if(a==='plan'){delete u.holdTo;u.decision=null;u.stage='PLANNED';hist(u,'Decision reopened')}
   else if(a==='say'){msg='Still open. Attach the served copy to close it.'}
   else if(a==='file'){$('fileForm').hidden=false;return}
   else if(a==='save'){var c=cycle(u,TODAY),m=$('f-method').value,sd=$('f-date').value?parse($('f-date').value):TODAY,dd=m==='Mail'?addDays(sd,5):sd;
@@ -780,7 +786,7 @@ $('detail').addEventListener('click',function(e){var b=e.target.closest('[data-a
   if(JSON.stringify(u)!==before)(undoLL[u.id]=undoLL[u.id]||[]).push(before);
   renderRadar()});
 $('detail').addEventListener('toggle',function(e){if(e.target.classList&&e.target.classList.contains('more'))openLL=e.target.open},true);
-$('addBtn').addEventListener('click',function(){var f=$('addForm');f.hidden=!f.hidden;if(!f.hidden){if((window.SBKEYS||{}).dropbox)dbxLib().catch(function(){});if((window.SBKEYS||{}).gdrive)gdrLib().catch(function(){});f.innerHTML='<form class="grid" id="newUnit"><label>Address<input id="n-addr" required></label><label>Monthly rent<input id="n-rent" type="number" min="1" step="0.01" required></label><label>Lease started<input id="n-start" type="date" required></label></form><details class="more" style="margin-top:10px"><summary>More</summary><div class="bd2"><div class="grid"><label>Client type<select id="n-side"><option value="landlord">Landlord</option><option value="tenant">Tenant</option></select></label><label>Tenant<input id="n-tenant"></label><label>Term ends<input id="n-end" type="date"></label><label>Last increase<input id="n-eff" type="date"></label><label>Rent control<select id="n-exempt"><option value="n">Controlled</option><option value="y">Exempt (after Nov 15, 2018)</option><option value="">Not sure</option></select></label><label>Email notices agreed<select id="n-email"><option value="">No</option><option value="y">Yes</option></select></label></div></div></details><div class="btns" style="margin-top:10px"><button class="btn pri" id="n-save">Add</button><button class="btn" id="pl-open" type="button">Paste a list</button><button class="btn" id="pl-file" type="button">Add from files</button>'+((window.SBKEYS||{}).dropbox?'<button class="btn" id="pl-dbx" type="button">Dropbox</button>':'')+((window.SBKEYS||{}).gdrive?'<button class="btn" id="pl-gdr" type="button">Google Drive</button>':'')+'<button class="btn" id="fold-connect" type="button" hidden>Connect folder</button><input type="file" id="pl-pick" accept=".pdf,.csv,.tsv,.txt,application/pdf,text/csv,text/plain" multiple hidden></div><div id="pl-status" class="small muted" style="margin-top:6px" aria-live="polite"></div><div id="pl-box" hidden style="margin-top:10px"><label class="small muted" for="pl-text">One unit per line: address, rent, start date</label><textarea id="pl-text" rows="5" style="width:100%;font:inherit;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:4px"></textarea><div class="btns" style="margin-top:6px"><button class="btn" id="pl-read" type="button">Preview</button></div></div><div id="pl-out"></div>';var fc=$('fold-connect');if(fc)fc.hidden=!foldOk()||!!fold.h;if(!foldOk()&&window.innerWidth>860)$('pl-status').textContent='Connect folder: Chrome or Edge on a computer.'}});
+$('addBtn').addEventListener('click',function(){var f=$('addForm');f.hidden=!f.hidden;if(!f.hidden){if((window.SBKEYS||{}).dropbox)dbxLib().catch(function(){});if((window.SBKEYS||{}).gdrive)gdrLib().catch(function(){});f.innerHTML='<form class="grid" id="newUnit"><label>Address<input id="n-addr" required></label><label>Monthly rent<input id="n-rent" type="number" min="1" step="0.01" required></label><label>Lease started<input id="n-start" type="date" required></label>'+(window.SBROLE==='landlord'?'':'<label>Client<select id="n-side" required><option value="">Choose</option><option value="landlord">Landlord</option><option value="tenant">Tenant</option></select></label>')+'</form><details class="more" style="margin-top:10px"><summary>More</summary><div class="bd2"><div class="grid"><label>Tenant<input id="n-tenant"></label><label>Term ends<input id="n-end" type="date"></label><label>Last increase<input id="n-eff" type="date"></label><label>Rent control<select id="n-exempt"><option value="n">Controlled</option><option value="y">Exempt (after Nov 15, 2018)</option><option value="">Not sure</option></select></label><label>Email notices agreed<select id="n-email"><option value="">No</option><option value="y">Yes</option></select></label></div></div></details><div class="btns" style="margin-top:10px"><button class="btn pri" id="n-save">Add</button><button class="btn" id="pl-open" type="button">Paste a list</button><button class="btn" id="pl-file" type="button">Add from files</button>'+((window.SBKEYS||{}).dropbox?'<button class="btn" id="pl-dbx" type="button">Dropbox</button>':'')+((window.SBKEYS||{}).gdrive?'<button class="btn" id="pl-gdr" type="button">Google Drive</button>':'')+'<button class="btn" id="fold-connect" type="button" hidden>Connect folder</button><input type="file" id="pl-pick" accept=".pdf,.csv,.tsv,.txt,application/pdf,text/csv,text/plain" multiple hidden></div><div id="pl-status" class="small muted" style="margin-top:6px" aria-live="polite"></div><div id="pl-box" hidden style="margin-top:10px"><label class="small muted" for="pl-text">One unit per line: address, rent, start date</label><textarea id="pl-text" rows="5" style="width:100%;font:inherit;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:4px"></textarea><div class="btns" style="margin-top:6px"><button class="btn" id="pl-read" type="button">Preview</button></div></div><div id="pl-out"></div>';var fc=$('fold-connect');if(fc)fc.hidden=!foldOk()||!!fold.h;if(!foldOk()&&window.innerWidth>860)$('pl-status').textContent='Connect folder: Chrome or Edge on a computer.'}});
 function mkUnit(o){var side=o.side||'landlord';return {id:nextId++,addr:o.addr,tenant:o.tenant||'Tenant',landlord:'You',agent:'You',rent:+o.rent,leaseStart:o.start,lastEffective:o.eff||o.start,side:side,history:[],termEnd:o.end||(side==='tenant'?iso(addDays(addMonths(parse(o.start),12),-1)):null),exempt:o.exempt,email:!!o.email,decision:null,stage:'PLANNED',proof:false,log:[]}}
 /* Paste a list: one unit per line, cells split by tab or comma. */
 var PLM={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
@@ -808,13 +814,22 @@ function addrKey(a){a=' '+String(a||'').toLowerCase().replace(/[.,]/g,' ').repla
   var t=/ (\d+[a-z]?) ([a-z0-9]+)/.exec(a);if(!t)return null;var d=/ (west|east|north|south|w|e|n|s) /.exec(a.slice(t.index+t[0].length));return {k:t[1]+'|'+t[2],r:a.slice(t.index+t[0].length).replace(/ (street|avenue|road|drive|boulevard|crescent|court|place|west|east|north|south|st|ave|rd|dr|blvd|cres|crt|ct|pl|way|w|e|n|s|toronto|on|ontario)(?= )/g,' ').replace(/[^a-z0-9]/g,''),u:un,d:d?d[1].charAt(0):''}}
 function sameAddr(a,b){var x=addrKey(a),y=addrKey(b);if(!x||!y)return !!normAddr(a)&&normAddr(a)===normAddr(b);return x.k===y.k&&x.u===y.u&&(!x.d||!y.d||x.d===y.d)&&(x.r===y.r||(!!x.r&&!!y.r&&(x.r.indexOf(y.r)===0||y.r.indexOf(x.r)===0)))}
 function onFile(a){for(var i=0;i<units.length;i++)if(!units[i].closed&&sameAddr(units[i].addr,a))return units[i];return null}
-function plDup(i){var r=plRows[i];if(!r||r.dupOk||!String(r.addr||'').trim())return '';if(onFile(r.addr))return 'Already on file';for(var j=0;j<i;j++)if(!plBad(plRows[j])&&sameAddr(plRows[j].addr,r.addr))return 'Listed twice';return ''}
+/* A later lease for a unit on file updates it. With the same start date, the signed Standard Lease is the reference. */
+function plNew(r){if(!r||r.dupOk||plBad(r))return null;var u=onFile(r.addr);return u&&(r.start>u.leaseStart||(r.std&&r.start===u.leaseStart&&!u.rentSince&&+r.rent!==+u.rent))?u:null}
+function plAfter(a,b){return a.start!==b.start?a.start>b.start:(a.std?1:0)!==(b.std?1:0)?!!a.std:false}
+function plDup(i){var r=plRows[i];if(!r||r.dupOk||!String(r.addr||'').trim())return '';
+  for(var j=0;j<plRows.length;j++){var q=plRows[j];if(j===i||q.dupOk||plBad(q)||!sameAddr(q.addr,r.addr))continue;if(plAfter(q,r))return q.start>r.start?'Older lease':'Standard Lease used';if(!plAfter(r,q)&&j<i)return 'Listed twice'}
+  return onFile(r.addr)&&!plNew(r)?'Already on file':''}
+function plAsk(r){return window.SBROLE!=='landlord'&&!r.side&&!plNew(r)?'Choose client':''}
+function plStop(i){var r=plRows[i];return plBad(r)||plDup(i)||plAsk(r)}
+function plUpdate(u,r){var b=JSON.stringify(u);u.rent=+r.rent;if(r.tenant)u.tenant=r.tenant;u.leaseStart=r.start;u.lastEffective=r.start;u.termEnd=r.end>r.start?r.end:(u.side==='tenant'?iso(addDays(addMonths(parse(r.start),12),-1)):null);
+  u.mtm=false;u.decision=null;u.stage='PLANNED';u.proof=false;['rentSince','holdTo','n1Filled','n1Signer','termWas'].forEach(function(k){delete u[k]});hist(u,'New lease: '+money(u.rent)+' from '+fmt(parse(r.start)).slice(4));(undoLL[u.id]=undoLL[u.id]||[]).push(b)}
 function plBad(r){return !String(r.addr||'').trim()?'No address':!(+r.rent>0)?'No rent':!/^\d{4}-\d{2}-\d{2}$/.test(r.start||'')?'No start date':''}
 function plSync(){[].forEach.call($('pl-out').querySelectorAll('[data-pl]'),function(i){var r=plRows[+i.dataset.i];if(!r)return;r[i.dataset.pl]=i.dataset.pl==='rent'?(i.value===''?null:+i.value):i.value})}
-function plShow(note){if(!plRows.length){$('pl-out').innerHTML='';return}var ok=plRows.filter(function(r,i){return !plBad(r)&&!plDup(i)}).length;
-  $('pl-out').innerHTML=plRows.map(function(r,i){var dup=plBad(r)?'':plDup(i),bad=plBad(r)||dup,sub=[r.src?esc(r.src):'',r.tenant?esc(r.tenant):'',r.end&&!(r.start&&r.end<=r.start)?(parse(r.end)<TODAY?'term ended ':'to ')+fmt(parse(r.end)).slice(4):'',r.flag?'<b>'+esc(r.flag)+'</b>':'',r.note?esc(r.note):''].filter(Boolean).join(' · ');
-    return '<div class="plrow'+(bad?' bad':'')+'"><div class="grid"><label>Address<input data-pl="addr" data-i="'+i+'" value="'+esc(r.addr||'')+'"></label><label>Monthly rent<input data-pl="rent" data-i="'+i+'" type="number" min="1" step="0.01" value="'+(r.rent>0?r.rent:'')+'"></label><label>Lease started<input data-pl="start" data-i="'+i+'" type="date" value="'+esc(r.start||'')+'"></label></div>'+(sub||bad?'<span class="small muted">'+(bad?'<b>'+bad+'</b>'+(sub?' · ':''):'')+sub+'</span>':'')+'<div><button class="linkbtn" type="button" data-plx="'+i+'">Remove</button>'+(dup?' <button class="linkbtn" type="button" data-pldup="'+i+'">Add anyway</button>':'')+'</div></div>'}).join('')
-    +'<div class="btns" style="margin-top:8px"><button class="btn pri" id="pl-add" type="button">Add '+(ok||'')+(ok===1?' unit':' units')+'</button>'+(plRows.some(function(r){return r.key})?'<button class="btn" id="pl-skip" type="button">Skip</button>':'')+'</div>'+(note?'<p class="small muted" style="margin-top:6px">'+esc(note)+'</p>':'')}
+function plShow(note){if(!plRows.length){$('pl-out').innerHTML='';return}var go=plRows.filter(function(r,i){return !plStop(i)}),nu=go.filter(plNew).length,ok=go.length-nu,ag=window.SBROLE!=='landlord',asks=plRows.filter(function(r,i){return !plBad(r)&&!plDup(i)&&!plNew(r)}).length;
+  $('pl-out').innerHTML=(ag&&asks>1?'<div class="btns" style="margin-top:8px"><button class="btn" type="button" data-plall="landlord">All landlords</button><button class="btn" type="button" data-plall="tenant">All tenants</button></div>':'')+plRows.map(function(r,i){var dup=plBad(r)?'':plDup(i),nw=dup?null:plNew(r),bad=plBad(r)||dup||plAsk(r),old=!dup&&!plBad(r)&&!nw&&r.end&&parse(r.end)<addDays(TODAY,-365),sub=[nw?'<b>'+(r.start>nw.leaseStart?'New lease':'Standard Lease')+'</b> '+money(nw.rent)+' to '+money(+r.rent):'',old?'<b>Old lease</b>':'',r.src?esc(r.src):'',r.tenant?esc(r.tenant):'',r.end&&!(r.start&&r.end<=r.start)?(parse(r.end)<TODAY?'term ended ':'to ')+fmt(parse(r.end)).slice(4):'',r.flag?'<b>'+esc(r.flag)+'</b>':'',r.note?esc(r.note):''].filter(Boolean).join(' · ');
+    return '<div class="plrow'+(bad?' bad':'')+'"><div class="grid"><label>Address<input data-pl="addr" data-i="'+i+'" value="'+esc(r.addr||'')+'"></label><label>Monthly rent<input data-pl="rent" data-i="'+i+'" type="number" min="1" step="0.01" value="'+(r.rent>0?r.rent:'')+'"></label><label>Lease started<input data-pl="start" data-i="'+i+'" type="date" value="'+esc(r.start||'')+'"></label>'+(ag&&!nw&&!dup?'<label>Client<select data-pl="side" data-i="'+i+'"><option value="">Choose</option><option value="landlord"'+(r.side==='landlord'?' selected':'')+'>Landlord</option><option value="tenant"'+(r.side==='tenant'?' selected':'')+'>Tenant</option></select></label>':'')+'</div>'+(sub||bad?'<span class="small muted">'+(bad?'<b>'+bad+'</b>'+(sub?' · ':''):'')+sub+'</span>':'')+'<div><button class="linkbtn" type="button" data-plx="'+i+'">Remove</button>'+(dup?' <button class="linkbtn" type="button" data-pldup="'+i+'">Add anyway</button>':'')+'</div></div>'}).join('')
+    +'<div class="btns" style="margin-top:8px"><button class="btn pri" id="pl-add" type="button">'+(ok||!nu?'Add '+(ok||'')+(ok===1?' unit':' units'):'')+(ok&&nu?', update '+nu:nu?'Update '+nu+(nu===1?' unit':' units'):'')+'</button>'+(plRows.some(function(r){return r.key})?'<button class="btn" id="pl-skip" type="button">Skip</button>':'')+'</div>'+(note?'<p class="small muted" style="margin-top:6px">'+esc(note)+'</p>':'')}
 /* Pick PDFs from Dropbox. Only on the hosted site, where window.SBKEYS carries the public app key. */
 var dbxLd=null;
 function dbxLib(){var K=(window.SBKEYS||{}).dropbox;if(!K)return Promise.reject(new Error('key'));if(dbxLd)return dbxLd;dbxLd=new Promise(function(ok,no){if(window.Dropbox&&window.Dropbox.choose){ok();return}var sc=document.createElement('script');sc.src='https://www.dropbox.com/static/api/2/dropins.js';sc.id='dropboxjs';sc.setAttribute('data-app-key',K);sc.onload=function(){ok()};sc.onerror=function(){dbxLd=null;no(new Error('dropbox'))};document.head.appendChild(sc)});return dbxLd}
@@ -844,9 +859,9 @@ function plFiles(list){var fs=[].slice.call(list||[]),st=$('pl-status'),n=0,rows
     return rd(f,'buf').then(function(b){return window.SBlease.read(b,f.name)}).then(function(o){o.src=f.name;rows.push(o)},function(){rows.push({addr:'',rent:null,start:'',end:'',tenant:'',src:f.name,note:'Not read. Type it in.'})})}
   var p=Promise.resolve();fs.forEach(function(f){p=p.then(function(){n++;st.textContent='Reading '+n+' of '+fs.length;return one(f)})});
   p.then(function(){st.textContent='';plRows=rows;plShow(rows.length?'Check each line before adding.':'');if(!rows.length)$('pl-out').innerHTML='<div class="note warn" style="margin-top:8px">Nothing to read in that file.</div>'})}
-$('addForm').addEventListener('change',function(e){if(e.target.id==='pl-pick')plFiles(e.target.files)});
+$('addForm').addEventListener('change',function(e){if(e.target.id==='pl-pick')plFiles(e.target.files);else if(e.target.dataset&&e.target.dataset.pl==='side'){plSync();plShow('')}});
 /* Connected folder (desktop Chrome and Edge). Read on this device. Nothing is uploaded. */
-var fold={h:null,busy:false,rows:[],ask:false},LEASEFILE=/lease|tenanc|2229|rental|agreement|\b400\b/i,NOTLEASE=/application|\b410\b|comps|schedule|receipt|amendment|instruction|credit|listing|representation|\b371\b|\b320\b|\b324\b|attachment|report|summary/i;
+var fold={h:null,busy:false,rows:[],ask:false},LEASEFILE=/lease|tenanc|2229|rental|agreement|\b400\b|\bosl\b|acc\w*ted.?offer/i,NOTLEASE=/application|\b410\b|comps|schedule|receipt|amendment|instruction|credit|listing|representation|\b371\b|\b320\b|\b324\b|attachment|report|summary/i;
 function foldOk(){return typeof window.showDirectoryPicker==='function'&&!!window.SBlease}
 function idb(mode,fn){return new Promise(function(ok,no){try{var r=indexedDB.open('serveby',1);r.onupgradeneeded=function(){r.result.createObjectStore('kv')};r.onerror=function(){no(r.error)};
   r.onsuccess=function(){try{var tx=r.result.transaction('kv',mode),q=fn(tx.objectStore('kv'));tx.oncomplete=function(){ok(q?q.result:null)};tx.onerror=function(){no(tx.error)}}catch(e){no(e)}}}catch(e){no(e)}})}
@@ -869,7 +884,7 @@ function foldScan(){if(!fold.h||fold.busy)return Promise.resolve(0);fold.busy=tr
     out.forEach(function(x){p=p.then(function(){return x.h.getFile()}).then(function(f){var key=x.p+'|'+f.size+'|'+f.lastModified;if(seen[key])return;if(todo.length<300)todo.push({f:f,key:key,p:x.p,m:f.lastModified})},function(){})});
     return p}).then(function(){var q=Promise.resolve();
     todo.forEach(function(t){q=q.then(function(){done++;if(done%3===1)foldUi('reading '+done+' of '+todo.length);return rdBuf(t.f)}).then(function(buf){return window.SBlease.read(buf,t.p)}).then(function(o){
-      if(!o.addr||!(o.rent>0)||!o.start||have[normAddr(o.addr)]||onFile(o.addr)){seen[t.key]=1;return}o.src=t.p;o.key=t.key;var fd=t.p.split('/')[0],fn=/^\s*(\d+[A-Za-z]?)\b/.exec(fd),an=/^\s*(\d+[A-Za-z]?)\b/.exec(o.addr);if(fn&&an&&fn[1].toLowerCase()!==an[1].toLowerCase()&&(o.addr.toLowerCase().match(/[a-z]{4,}/g)||[]).some(function(w){return fd.toLowerCase().indexOf(w)>=0}))o.flag=(o.flag?o.flag+' \u00b7 ':'')+'Check address';
+      if(!o.addr||!(o.rent>0)||!o.start||(!plNew(o)&&(have[normAddr(o.addr)]||onFile(o.addr)))){seen[t.key]=1;return}o.src=t.p;o.key=t.key;var fd=t.p.split('/')[0],fn=/^\s*(\d+[A-Za-z]?)\b/.exec(fd),an=/^\s*(\d+[A-Za-z]?)\b/.exec(o.addr);if(fn&&an&&fn[1].toLowerCase()!==an[1].toLowerCase()&&(o.addr.toLowerCase().match(/[a-z]{4,}/g)||[]).some(function(w){return fd.toLowerCase().indexOf(w)>=0}))o.flag=(o.flag?o.flag+' \u00b7 ':'')+'Check address';
       o.rank=(o.std?4:0)+(/execut|fully.?signed|signed|final/i.test(t.p)?2:0)-(/unsigned|pending|draft|please sign|sent for|offer/i.test(t.p)?2:0);o.m=t.m||0;rows.push(o)},function(){})});
     return q}).then(function(){var best={},keep=[];rows.forEach(function(o){var k=normAddr(o.addr),b=best[k];if(!b||o.start>b.start||(o.start===b.start&&(o.rank>b.rank||(o.rank===b.rank&&o.m>b.m))))best[k]=o});
       rows.forEach(function(o){if(best[normAddr(o.addr)]===o)keep.push(o);else seen[o.key]=1});rows=keep.sort(function(a,b){return a.start<b.start?1:a.start>b.start?-1:0});
@@ -890,6 +905,7 @@ window.SBfold={auto:function(){if(!foldOk()||fold.h)return;idb('readonly',functi
   z.addEventListener('dragover',function(e){if(files(e))e.preventDefault()});
   z.addEventListener('drop',function(e){if(!files(e))return;e.preventDefault();n=0;z.classList.remove('drop');var fl=e.dataTransfer.files;if(!fl||!fl.length)return;if($('addForm').hidden)$('addBtn').click();plFiles(fl)})})();
 $('addForm').addEventListener('click',function(e){var id=e.target.id;
+  if(e.target.dataset&&e.target.dataset.plall){plSync();plRows.forEach(function(r){r.side=e.target.dataset.plall});plShow('');return}
   if(e.target.dataset&&e.target.dataset.pldup!=null){plSync();var dr=plRows[+e.target.dataset.pldup];if(dr)dr.dupOk=true;plShow('');return}
   if(e.target.dataset&&e.target.dataset.plx!=null){plSync();var gone=plRows.splice(+e.target.dataset.plx,1);foldSeen(gone);foldUi();if(plRows.length)plShow('');else{$('pl-out').innerHTML='';if(gone[0]&&gone[0].key)$('addForm').hidden=true}return}
   if(id==='pl-open'){$('pl-box').hidden=!$('pl-box').hidden;if(!$('pl-box').hidden)$('pl-text').focus();return}
@@ -899,11 +915,11 @@ $('addForm').addEventListener('click',function(e){var id=e.target.id;
   if(id==='pl-gdr'){gdrPick();return}
   if(id==='pl-skip'){foldSeen(plRows);plRows=[];fold.rows=[];$('addForm').hidden=true;foldUi();return}
   if(id==='fold-connect'){foldConnect();return}
-  if(id==='pl-add'){plSync();var first=null,left=[];plRows.map(function(r,i){return [r,plBad(r)||plDup(i)]}).forEach(function(z){var r=z[0];if(z[1]){r.was=z[1];left.push(r);return}var u=mkUnit({addr:r.addr,tenant:r.tenant,rent:r.rent,start:r.start,end:r.end>r.start?r.end:'',exempt:undefined});units.push(u);foldSeen([r]);if(first==null)first=u.id});
-    plRows=left;if(first!=null)sel=first;foldUi();if(left.length){renderRadar();plShow(left.every(function(r){return !plBad(r)})?left.length+' left. Already on file.':left.length+' left. Fill the blanks.')}else{$('addForm').hidden=true;renderRadar()}return}
+  if(id==='pl-add'){plSync();var first=null,left=[];plRows.map(function(r,i){return [r,plStop(i),plNew(r)]}).forEach(function(z){var r=z[0];if(z[1]){r.was=z[1];left.push(r);return}if(z[2]){plUpdate(z[2],r);foldSeen([r]);if(first==null)first=z[2].id;return}var u=mkUnit({side:r.side||'landlord',addr:r.addr,tenant:r.tenant,rent:r.rent,start:r.start,end:r.end>r.start?r.end:'',exempt:undefined});units.push(u);foldSeen([r]);if(first==null)first=u.id});
+    plRows=left;if(first!=null)sel=first;foldUi();if(left.length){renderRadar();plShow(left.some(function(r){return r.was==='Choose client'})?left.length+' left. Choose the client.':left.every(function(r){return !plBad(r)})?left.length+' left. Already on file.':left.length+' left. Fill the blanks.')}else{$('addForm').hidden=true;renderRadar()}return}
   if(id!=='n-save')return;var f=$('newUnit');if(!f.reportValidity())return;
   var nd=onFile($('n-addr').value),ns=$('pl-status');if(nd&&f.dataset.dup!==normAddr($('n-addr').value)){f.dataset.dup=normAddr($('n-addr').value);ns.innerHTML='<b>Already on file.</b> Add again to keep both.';return}
-  var u=mkUnit({addr:$('n-addr').value,tenant:$('n-tenant').value,rent:$('n-rent').value,start:$('n-start').value,eff:$('n-eff').value,side:$('n-side').value,end:$('n-end').value,exempt:{y:true,n:false}[$('n-exempt').value],email:$('n-email').value});
+  var u=mkUnit({addr:$('n-addr').value,tenant:$('n-tenant').value,rent:$('n-rent').value,start:$('n-start').value,eff:$('n-eff').value,side:$('n-side')?$('n-side').value:'landlord',end:$('n-end').value,exempt:{y:true,n:false}[$('n-exempt').value],email:$('n-email').value});
   units.push(u);sel=u.id;$('addForm').hidden=true;renderRadar()});
 
 /* New deal */
@@ -1027,15 +1043,15 @@ function deadlines(f){var o=[],st=stage(f),x;if(f.closed)return o;if(f.kind==='r
       else if(u.eligible&&!u.blocked)o.push({d:iso(u.latestNotice),t:'Last day for own-use notice',hard:1,a:'opn',b:'Open the notice details'});}
   }
   return o.sort(function(a,b){return (parse(a.d)-parse(b.d))||((b.hard||0)-(a.hard||0))})}
-function llDeadlines(u){var l=llDl0(u);if(u.exempt===true)l.forEach(function(x){if(x.t)x.t=String(x.t).replace(/\bN1\b/g,'N2')});return l.sort(function(a,b){return parse(a.d)-parse(b.d)})}
-function llDl0(u){var c=S.view(u),o=[];if(u.closed)return o;
+function llDeadlines(u,far){var l=llDl0(u,far);if(u.exempt===true)l.forEach(function(x){if(x.t)x.t=String(x.t).replace(/\bN1\b/g,'N2')});return l.sort(function(a,b){return parse(a.d)-parse(b.d)})}
+function llDl0(u,far){var c=S.view(u),o=[];if(u.closed)return o;
   if(stillAsk(u)){o.push({d:iso(T),t:S.stillQ(u),q:1});if(u.side==='tenant')return o}
   if(u.side==='tenant'){var an=addMonths(parse(u.leaseStart),12);while(an<T)an=addMonths(an,12);o.push({d:iso(an),t:'Check the landlord paid interest on the last-month deposit'})}
   if(u.side==='tenant'&&!u.termEnd){o.push({d:iso(c.checkIn),t:'Ask your client whether a landlord N1 arrived'});return o}
   if(u.side==='tenant'){o.push({d:iso(c.checkIn),t:'Lease-end conversation with your client'},{d:iso(addDays(parse(u.termEnd),-60)),t:'Last day for your client\'s N9',hard:1});return o}
-  if(c.status==='served'||u.decision==='HOLD')return o;
+  if(c.status==='served'||(u.decision==='HOLD'&&!(far&&u.holdTo)))return o;
   if(u.stage==='DRAFTED'&&!u.proof){o.push({d:iso(c.serveBy),t:'Serve the N1 and file the served copy',hard:1});return o}
-  if(c.left>120&&!c.missed)return o;
+  if(c.left>120&&!c.missed&&!far)return o;
   o.push({d:iso(c.review),t:((window.SBROLE==='landlord')?'Decide: increase or hold':'Get the owner\'s decision: increase or hold')},{d:iso(c.serveBy),t:'N1 serve-by',hard:1});
   return o}
 function next(list){var up=list.filter(function(x){return parse(x.d)>=T||x.hard});return up[0]||null}
@@ -1444,10 +1460,10 @@ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.c
   if(a==='delyes'){mDel[kind]=false;if(kind==='radar'){var i=S.units.indexOf(r);if(i>=0)S.units.splice(i,1);S.open(S.units[0]?S.units[0].id:0)}else{var j=files.indexOf(r);if(j>=0)files.splice(j,1);var f=files.filter(function(x){return x.kind===kind})[0];sel[kind]=f?f.id:0;rerender(kind)}manageAll(true)}});
 if(window.MutationObserver)Object.keys(DET).forEach(function(k){var el=$(DET[k]);if(el)new MutationObserver(function(){if(!el.querySelector('.manage'))manageOne(k,true)}).observe(el,{childList:true})});
 window.SBio={exportAll:exportAll,importAll:importAll};
-window.SBdue=function(){var o=[],lim=iso(addDays(T,120)),ll=(window.SBROLE==='landlord');function put(x,w,k,i){if(x&&x.d&&x.d<=lim){var e={d:x.d,t:String(x.t||'').replace(/<[^>]+>/g,'').slice(0,120),w:String(w||'').slice(0,80),h:x.hard?1:0,k:k,i:String(i)};if(x.a&&!x.p&&x.a!=='opn'){e.a=x.a;if(x.arg!=null)e.g=String(x.arg)}o.push(e)}}
-  S.units.forEach(function(u){if(u.closed||(ll&&u.side==='tenant'))return;llDeadlines(u).forEach(function(x){if(!x.q)put(x,u.addr,'u',u.id)})});
+window.SBdue=function(){var o=[],lim=iso(addDays(T,400)),ll=(window.SBROLE==='landlord');function put(x,w,k,i){if(x&&x.d&&x.d<=lim){var e={d:x.d,t:String(x.t||'').replace(/<[^>]+>/g,'').slice(0,120),w:String(w||'').slice(0,80),h:x.hard?1:0,k:k,i:String(i)};if(x.a&&!x.p&&x.a!=='opn'){e.a=x.a;if(x.arg!=null)e.g=String(x.arg)}o.push(e)}}
+  S.units.forEach(function(u){if(u.closed||(ll&&u.side==='tenant'))return;llDeadlines(u,true).forEach(function(x){if(!x.q)put(x,u.addr,'u',u.id)})});
   if(!ll)files.forEach(function(f){if(f.closed)return;deadlines(f).forEach(function(x){put(x,f.addr,f.kind,f.id)})});
-  o.sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:0});return o.slice(0,200)};
+  o.sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:0});return o.slice(0,400)};
 window.SBics=function(){var L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//ServeBy//Dates//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:ServeBy'],now=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
   function e(s){return String(s).replace(/\\/g,'\\\\').replace(/([,;])/g,'\\$1').replace(/\r?\n/g,' ')}
   function uid(s){var x=5381,i;for(i=0;i<s.length;i++)x=((x<<5)+x+s.charCodeAt(i))>>>0;return x.toString(36)}
