@@ -415,26 +415,57 @@ window.SBlease=(function(){
     return o}
   function endsIn(lines,start){var si=-1,ei=-1,i,out=[];for(i=0;i<lines.length;i++){if(si<0&&/tenancy starts on/i.test(lines[i].t))si=i;else if(si>=0&&/Rent is to be paid|^\s*5\.\s*Rent/i.test(lines[i].t)){ei=i;break}}
     if(si<0)return out;if(ei<0||ei>si+14)ei=Math.min(lines.length,si+10);for(i=Math.max(0,si-2);i<ei;i++)dates(lines[i].t).forEach(function(d){if(d.d!==start&&out.indexOf(d.d)<0)out.push(d.d)});return out}
+  /* Scanned pages: read the picture on this device. The reader (about 7 MB) loads only when a scan turns up. */
+  var OCR='https://cdn.jsdelivr.net/npm/',ow=null,owT=0;
+  function ocrWorker(){clearTimeout(owT);owT=setTimeout(function(){if(ow){var w=ow;ow=null;w.then(function(x){x.terminate()},function(){})}},90000);if(ow)return ow;
+    ow=new Promise(function(ok,no){if(window.Tesseract){ok();return}var sc=document.createElement('script');sc.src=OCR+'tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=function(){ok()};sc.onerror=function(){no(new Error('scan reader'))};document.head.appendChild(sc)})
+      .then(function(){return window.Tesseract.createWorker('eng',1,{workerPath:OCR+'tesseract.js@5.1.1/dist/worker.min.js',corePath:OCR+'tesseract.js-core@5.1.1',langPath:OCR+'@tesseract.js-data/eng@1.0.0/4.0.0_best_int',gzip:true})});
+    ow.catch(function(){ow=null});return ow}
+  function ocrPage(page){var v=page.getViewport({scale:1}),k=1700/v.width,vp=page.getViewport({scale:k}),c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+    return Promise.all([ocrWorker(),page.render({canvasContext:x,viewport:vp}).promise]).then(function(r){return r[0].recognize(c)}).then(function(r){c.width=c.height=1;return {data:r.data,k:k,h:v.height}})}
+  /* Words close together become one cell, so labels and values keep their columns. */
+  function ocrLines(o){var L=[];(o.data.lines||[]).forEach(function(l){var k=[],cur=null,y=o.h-((l.bbox.y0+l.bbox.y1)/2)/o.k;l.words.forEach(function(w){var t=String(w.text||'').trim();if(!t||!/[A-Za-z0-9$]/.test(t))return;var x0=w.bbox.x0/o.k,x1=w.bbox.x1/o.k;
+      if(cur&&x0-cur.e<9){cur.s+=' '+t;cur.e=x1}else{cur={x:x0,y:y,s:t,e:x1};k.push(cur)}});if(k.length)L.push({y:y,k:k,t:k.map(function(t){return t.s}).join(' ')})});
+    L.sort(function(a,b){return b.y-a.y});var out=[];L.forEach(function(l){var p=out[out.length-1];if(p&&Math.abs(p.y-l.y)<=4){p.k=p.k.concat(l.k).sort(function(a,b){return a.x-b.x});p.t=p.k.map(function(t){return t.s}).join(' ')}else out.push(l)});return out}
+  function printed(lines){return lines.filter(function(l){return !/Docusign Envelope ID/i.test(l.t)}).map(function(l){return l.t}).join('').replace(/\s/g,'').length}
   function pageLines(page){return Promise.all([page.getTextContent(),page.getAnnotations().catch(function(){return []})]).then(function(r){var k=[];
     r[0].items.forEach(function(it,ix){if(it.str&&it.str.trim())k.push(it.transform?{x:it.transform[4],y:it.transform[5],s:it.str}:{x:0,y:-ix*10,s:it.str})});
     r[1].forEach(function(a){if(a.subtype==='Widget'&&typeof a.fieldValue==='string'&&a.fieldValue.trim()&&a.rect)k.push({x:a.rect[0],y:a.rect[1]+2,s:a.fieldValue});else if(a.subtype==='FreeText'&&a.rect){var ft=(a.textContent&&a.textContent.join?a.textContent.join(' '):'')||(a.contentsObj&&a.contentsObj.str)||a.contents||'';if(String(ft).trim())k.push({x:a.rect[0],y:a.rect[1]+2,s:String(ft)})}});
     k.sort(function(a,b){return (b.y-a.y)||(a.x-b.x)});var L=[],cur=null;
     k.forEach(function(t){if(!cur||Math.abs(cur.y-t.y)>4){cur={y:t.y,k:[]};L.push(cur)}cur.k.push(t)});
     L.forEach(function(l){l.k.sort(function(a,b){return a.x-b.x});l.t=l.k.map(function(t){return t.s}).join(' ')});return L})}
-  function read(buf,name){return load().then(function(pdfjs){return pdfjs.getDocument({data:buf,enableXfa:true}).promise}).then(function(doc){
-    var n=Math.min(doc.numPages,5),ps=[],xs=[],i;for(i=1;i<=n;i++){ps.push(doc.getPage(i).then(pageLines));xs.push(doc.getPage(i).then(function(p){return p.getXfa?p.getXfa():null}).catch(function(){return null}))}
-    return Promise.all([Promise.all(ps),doc.getFieldObjects?doc.getFieldObjects().catch(function(){return null}):null,Promise.all(xs)]).then(function(r){
-      var lines=[].concat.apply([],r[0]),text=lines.map(function(l){return l.t}).join('\n'),o=null;
-      if(r[1]){o=fromFields(r[1]);if(!o.start&&!o.rent&&!o.addr)o=null}
-      if(!o&&r[2].some(Boolean)){o=fromXfa(r[2].filter(Boolean));if(!o.start&&!o.rent&&!o.addr)o=null}
-      var t=fromText(lines,text),f4=from400(lines,text),isStd=r[2].some(Boolean)||(/Standard Form of Lease|Residential Tenancy Agreement/i.test(text)&&(!f4||/tenancy starts on/i.test(text))),K=['addr','tenant','rent','start','end'];if(!o)o=t;else K.forEach(function(k){if(!o[k])o[k]=t[k]});
+  var K=['addr','tenant','rent','start','end'];
+  function parseAll(lines,fields,xfa){var text=lines.map(function(l){return l.t}).join('\n'),o=null;
+      if(fields){o=fromFields(fields);if(!o.start&&!o.rent&&!o.addr)o=null}
+      if(!o&&xfa.some(Boolean)){o=fromXfa(xfa.filter(Boolean));if(!o.start&&!o.rent&&!o.addr)o=null}
+      var t=fromText(lines,text),f4=from400(lines,text),isStd=xfa.some(Boolean)||(/Standard Form of Lease|Residential Tenancy Agreement/i.test(text)&&(!f4||/tenancy starts on/i.test(text)));if(!o)o=t;else K.forEach(function(k){if(!o[k])o[k]=t[k]});
       if(f4){if(isStd&&o.start&&o.rent)K.forEach(function(k){if(!o[k])o[k]=f4[k]});else{K.forEach(function(k){if(f4[k])o[k]=f4[k]});o.f400=true}}
       var es=endsIn(lines,o.start),late=es.filter(function(d){return d>o.start}).sort();if(o.end&&es.indexOf(o.end)<0)es.push(o.end);
       if(late.length&&(!o.end||late[late.length-1]>o.end))o.end=late[late.length-1];else if(!o.end&&es.length)o.end=es[0];
       o.flag=(o.end&&o.start&&o.end<=o.start)||es.length>1?'Check end date':'';if(o.f400)o.flag=[o.flag,f4.flag,o.start&&!o.end?'No end date':'','From offer'].filter(Boolean).join(' \u00b7 ');
       o.note=text.replace(/\s/g,'').length<40?'Scan. Type it in.':(!o.addr&&!o.rent&&!o.start)?'Not read. Type it in.':'';
-      o.std=isStd;return o})})}
-  return {read:read,_dates:dates,lib:load,_w2n:w2n,_addr400:addr400}})();
+      o.std=isStd;return o}
+  /* A scan never gets a guess: a value that does not look right, or that the page itself does not confirm, stays blank or is flagged. */
+  function strict(o,L){var tx=L.map(function(l){return l.t}).join('\n'),fl=[];
+    if(o.addr)o.addr=o.addr.replace(/ P[I1|](?= #|$)/,' Pl');
+    if(o.addr&&!/^\d+[A-Za-z]?\s+[A-Za-z][A-Za-z.' -]{2,40}(\s#[A-Za-z]{0,2}\d+[A-Za-z0-9]*)?$/.test(o.addr))o.addr='';
+    if(o.tenant){o.tenant=clean(o.tenant.replace(/[^A-Za-z,.'& -]+.*$/,''));if(o.tenant.length<4||o.tenant.length>70||!/^[A-Za-z][A-Za-z'.-]+[ ,]/.test(o.tenant+' ')||/initial|landlord|tenant|legal|name|lease/i.test(o.tenant))o.tenant=''}
+    if(o.f400){o.tenant='';if(/Check rent/.test(o.flag)||!o.rent||!rentWords(tx,o.rent)){o.rent=null}o.flag=o.flag.replace(/(?: \u00b7 )?Check rent(?: \u00b7 )?/,'')}
+    else if(o.std){var base=moneyAfter(tx,/Base rent for the rental unit/i,60),tot=moneyAfter(tx,/Total Rent \(Lawful Rent\)/i,60);if(o.rent&&(!base||!tot||tot<base))fl.push('Check rent')}
+    else if(o.rent)fl.push('Check rent');
+    o.flag=['From scan'].concat(fl,o.flag||[]).filter(Boolean).join(' \u00b7 ');o.scan=true;
+    o.note=(!o.addr&&!o.rent&&!o.start)?'Scan not clear. Type it in.':(!o.addr||!o.rent||!o.start)?'Scan not clear. Fill the blanks.':'';return o}
+  function rentWords(tx,n){var i=tx.search(/RENT\s*:\s*The/i);if(i<0)return false;var seg=tx.slice(i,i+420).replace(/payable in advance[\s\S]*$/i,'').replace(/^[\s\S]*?sum of/i,'').replace(/\b\d{1,2}\s*\/\s*100\b/g,' '),w=w2n(seg.replace(/\d[\d,.]*/g,' '));return w===Math.round(n)}
+  function scan(doc,n){var L=[],i=0,o=null;function step(){if(i>=n)return Promise.resolve(o);i++;if(api.say)api.say('Reading scan, page '+i);
+      return doc.getPage(i).then(function(p){return (window.SBocr||ocrPage)(p,i)}).then(function(r){L=L.concat(ocrLines(r));o=parseAll(L,null,[]);var tx=L.map(function(l){return l.t}).join(' ');
+        var tot=/Total Rent \(Lawful Rent\)/i.test(tx);if((o.std&&o.start&&o.rent&&tot)||o.f400||(!o.std&&!o.f400&&o.addr&&o.rent&&o.start&&o.end)||(i>=2&&!/tenan|lease|rent/i.test(tx)))return o;return step()})}
+    return step().then(function(o){return o?strict(o,L):o})}
+  function read(buf,name){return load().then(function(pdfjs){return pdfjs.getDocument({data:buf,enableXfa:true}).promise}).then(function(doc){
+    var n=Math.min(doc.numPages,5),ps=[],xs=[],i;for(i=1;i<=n;i++){ps.push(doc.getPage(i).then(pageLines));xs.push(doc.getPage(i).then(function(p){return p.getXfa?p.getXfa():null}).catch(function(){return null}))}
+    return Promise.all([Promise.all(ps),doc.getFieldObjects?doc.getFieldObjects().catch(function(){return null}):null,Promise.all(xs)]).then(function(r){
+      var o=parseAll([].concat.apply([],r[0]),r[1],r[2]);if((o.addr&&o.rent&&o.start)||r[2].some(Boolean)||printed([].concat.apply([],r[0].slice(0,3)))>=450)return o;
+      return scan(doc,n).then(function(q){return q||o},function(){if(!o.note)return o;o.note='Scan not read. Type it in.';return o})})})}
+  var api={read:read,_dates:dates,lib:load,_w2n:w2n,_addr400:addr400,say:null};return api})();
 </script>
 
 <script id="logic">
@@ -813,13 +844,16 @@ var plRows=[];
 function addrKey(a){a=' '+String(a||'').toLowerCase().replace(/[.,]/g,' ').replace(/\s+/g,' ')+' ';var un='',m=/(?:#|\bunit |\bsuite |\bapt )\s*([a-z]{0,2}\d+[a-z0-9]*)/.exec(a);if(m){un=m[1];a=a.replace(m[0],' ')}else{m=/^ ([a-z]{0,2}\d+[a-z]?)\s*-\s*(?=\d)/.exec(a);if(m){un=m[1];a=' '+a.slice(m[0].length)}}
   var t=/ (\d+[a-z]?) ([a-z0-9]+)/.exec(a);if(!t)return null;var d=/ (west|east|north|south|w|e|n|s) /.exec(a.slice(t.index+t[0].length));return {k:t[1]+'|'+t[2],r:a.slice(t.index+t[0].length).replace(/ (street|avenue|road|drive|boulevard|crescent|court|place|west|east|north|south|st|ave|rd|dr|blvd|cres|crt|ct|pl|way|w|e|n|s|toronto|on|ontario)(?= )/g,' ').replace(/[^a-z0-9]/g,''),u:un,d:d?d[1].charAt(0):''}}
 function sameAddr(a,b){var x=addrKey(a),y=addrKey(b);if(!x||!y)return !!normAddr(a)&&normAddr(a)===normAddr(b);return x.k===y.k&&x.u===y.u&&(!x.d||!y.d||x.d===y.d)&&(x.r===y.r||(!!x.r&&!!y.r&&(x.r.indexOf(y.r)===0||y.r.indexOf(x.r)===0)))}
-function onFile(a){for(var i=0;i<units.length;i++)if(!units[i].closed&&sameAddr(units[i].addr,a))return units[i];return null}
+function near(a,b){if(Math.abs(a.length-b.length)>2||a.length<4||b.length<4)return a===b;var p=[],i,j;for(j=0;j<=b.length;j++)p[j]=j;for(i=1;i<=a.length;i++){var q=[i];for(j=1;j<=b.length;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a.charAt(i-1)===b.charAt(j-1)?0:1));p=q}return p[b.length]<=(Math.min(a.length,b.length)>6?2:1)}
+/* A scan can drop a letter in the street name. Number and unit must still match exactly. */
+function scanAddr(a,b){var x=addrKey(a),y=addrKey(b);if(!x||!y||!x.u||x.u!==y.u||(x.d&&y.d&&x.d!==y.d))return false;var m=x.k.split('|'),n=y.k.split('|');return m[0]===n[0]&&near(m[1],n[1])}
+function onFile(a,sc){for(var i=0;i<units.length;i++)if(!units[i].closed&&(sameAddr(units[i].addr,a)||(sc&&scanAddr(units[i].addr,a))))return units[i];return null}
 /* A later lease for a unit on file updates it. With the same start date, the signed Standard Lease is the reference. */
-function plNew(r){if(!r||r.dupOk||plBad(r))return null;var u=onFile(r.addr);return u&&(r.start>u.leaseStart||(r.std&&r.start===u.leaseStart&&!u.rentSince&&+r.rent!==+u.rent))?u:null}
+function plNew(r){if(!r||r.dupOk||plBad(r))return null;var u=onFile(r.addr,r.scan);return u&&(r.start>u.leaseStart||(r.std&&r.start===u.leaseStart&&!u.rentSince&&+r.rent!==+u.rent))?u:null}
 function plAfter(a,b){return a.start!==b.start?a.start>b.start:(a.std?1:0)!==(b.std?1:0)?!!a.std:false}
 function plDup(i){var r=plRows[i];if(!r||r.dupOk||!String(r.addr||'').trim())return '';
   for(var j=0;j<plRows.length;j++){var q=plRows[j];if(j===i||q.dupOk||plBad(q)||!sameAddr(q.addr,r.addr))continue;if(plAfter(q,r))return q.start>r.start?'Older lease':'Standard Lease used';if(!plAfter(r,q)&&j<i)return 'Listed twice'}
-  return onFile(r.addr)&&!plNew(r)?'Already on file':''}
+  return onFile(r.addr,r.scan)&&!plNew(r)?'Already on file':''}
 function plAsk(r){return window.SBROLE!=='landlord'&&!r.side&&!plNew(r)?'Choose client':''}
 function plStop(i){var r=plRows[i];return plBad(r)||plDup(i)||plAsk(r)}
 function plUpdate(u,r){var b=JSON.stringify(u);u.rent=+r.rent;if(r.tenant)u.tenant=r.tenant;u.leaseStart=r.start;u.lastEffective=r.start;u.termEnd=r.end>r.start?r.end:(u.side==='tenant'?iso(addDays(addMonths(parse(r.start),12),-1)):null);
@@ -857,7 +891,7 @@ function plFiles(list){var fs=[].slice.call(list||[]),st=$('pl-status'),n=0,rows
     if(!pdf)return rd(f,'text').then(function(t){plParse(t).forEach(function(r){r.src=f.name;rows.push(r)})});
     if(!window.SBlease)return Promise.resolve(rows.push({addr:'',rent:null,start:'',end:'',tenant:'',src:f.name,note:'Not read. Type it in.'}));
     return rd(f,'buf').then(function(b){return window.SBlease.read(b,f.name)}).then(function(o){o.src=f.name;rows.push(o)},function(){rows.push({addr:'',rent:null,start:'',end:'',tenant:'',src:f.name,note:'Not read. Type it in.'})})}
-  var p=Promise.resolve();fs.forEach(function(f){p=p.then(function(){n++;st.textContent='Reading '+n+' of '+fs.length;return one(f)})});
+  var p=Promise.resolve();if(window.SBlease)window.SBlease.say=function(t){st.textContent=t+(fs.length>1?' ('+n+' of '+fs.length+')':'')};fs.forEach(function(f){p=p.then(function(){n++;st.textContent='Reading '+n+' of '+fs.length;return one(f)})});
   p.then(function(){st.textContent='';plRows=rows;plShow(rows.length?'Check each line before adding.':'');if(!rows.length)$('pl-out').innerHTML='<div class="note warn" style="margin-top:8px">Nothing to read in that file.</div>'})}
 $('addForm').addEventListener('change',function(e){if(e.target.id==='pl-pick')plFiles(e.target.files);else if(e.target.dataset&&e.target.dataset.pl==='side'){plSync();plShow('')}});
 /* Connected folder (desktop Chrome and Edge). Read on this device. Nothing is uploaded. */
@@ -884,7 +918,7 @@ function foldScan(){if(!fold.h||fold.busy)return Promise.resolve(0);fold.busy=tr
     out.forEach(function(x){p=p.then(function(){return x.h.getFile()}).then(function(f){var key=x.p+'|'+f.size+'|'+f.lastModified;if(seen[key])return;if(todo.length<300)todo.push({f:f,key:key,p:x.p,m:f.lastModified})},function(){})});
     return p}).then(function(){var q=Promise.resolve();
     todo.forEach(function(t){q=q.then(function(){done++;if(done%3===1)foldUi('reading '+done+' of '+todo.length);return rdBuf(t.f)}).then(function(buf){return window.SBlease.read(buf,t.p)}).then(function(o){
-      if(!o.addr||!(o.rent>0)||!o.start||(!plNew(o)&&(have[normAddr(o.addr)]||onFile(o.addr)))){seen[t.key]=1;return}o.src=t.p;o.key=t.key;var fd=t.p.split('/')[0],fn=/^\s*(\d+[A-Za-z]?)\b/.exec(fd),an=/^\s*(\d+[A-Za-z]?)\b/.exec(o.addr);if(fn&&an&&fn[1].toLowerCase()!==an[1].toLowerCase()&&(o.addr.toLowerCase().match(/[a-z]{4,}/g)||[]).some(function(w){return fd.toLowerCase().indexOf(w)>=0}))o.flag=(o.flag?o.flag+' \u00b7 ':'')+'Check address';
+      if(!o.addr||!(o.rent>0)||!o.start||(!plNew(o)&&(have[normAddr(o.addr)]||onFile(o.addr,o.scan)))){seen[t.key]=1;return}o.src=t.p;o.key=t.key;var fd=t.p.split('/')[0],fn=/^\s*(\d+[A-Za-z]?)\b/.exec(fd),an=/^\s*(\d+[A-Za-z]?)\b/.exec(o.addr);if(fn&&an&&fn[1].toLowerCase()!==an[1].toLowerCase()&&(o.addr.toLowerCase().match(/[a-z]{4,}/g)||[]).some(function(w){return fd.toLowerCase().indexOf(w)>=0}))o.flag=(o.flag?o.flag+' \u00b7 ':'')+'Check address';
       o.rank=(o.std?4:0)+(/execut|fully.?signed|signed|final/i.test(t.p)?2:0)-(/unsigned|pending|draft|please sign|sent for|offer/i.test(t.p)?2:0);o.m=t.m||0;rows.push(o)},function(){})});
     return q}).then(function(){var best={},keep=[];rows.forEach(function(o){var k=normAddr(o.addr),b=best[k];if(!b||o.start>b.start||(o.start===b.start&&(o.rank>b.rank||(o.rank===b.rank&&o.m>b.m))))best[k]=o});
       rows.forEach(function(o){if(best[normAddr(o.addr)]===o)keep.push(o);else seen[o.key]=1});rows=keep.sort(function(a,b){return a.start<b.start?1:a.start>b.start?-1:0});
