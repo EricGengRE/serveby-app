@@ -1546,6 +1546,7 @@ window.SBPAY={agent:'https://buy.stripe.com/test_fZufZhdJZ6AH3Wg7OSgw000',landlo
   function price(r){return r==='landlord'?'Landlord \u00b7 $9 a month':'Agent \u00b7 $29 a month'}
   function link(r){var u=PAY[r],m=store.me?store.me():null;if(!u||!m)return '';
     return u+(u.indexOf('?')<0?'?':'&')+'client_reference_id='+encodeURIComponent(m.id)+'&locked_prefilled_email='+encodeURIComponent(m.email||'')}
+  function portal(){var m=store.me?store.me():null;return PAY.portal+(m&&m.email?'?prefilled_email='+encodeURIComponent(m.email):'')}
   function left(){return plan?Math.ceil((new Date(plan.trial_ends).getTime()-Date.now())/864e5):0}
   function allowed(){if(!plan||!plan.on||!role||!PAY[role])return true;if(left()>0)return true;
     return !!plan.paid&&(plan.plan==='agent'||role==='landlord')}
@@ -1589,8 +1590,8 @@ window.SBPAY={agent:'https://buy.stripe.com/test_fZufZhdJZ6AH3Wg7OSgw000',landlo
     (up?store.signUp(e,p):store.signIn(e,p)).then(function(r){if(r&&r.confirm){$('au-pw2').value='';$('au-pw2-row').hidden=true;say('Check your email for a confirmation link, then sign in here.');return}say('');$('au-pw').value='';$('au-pw2').value='';$('au-pw2-row').hidden=true;enter()},function(err){say(err.message,true)})}
   var pc=$('pay-check');if(pc)pc.addEventListener('click',function(){payMsg('Checking');getPlan(true).then(function(p){payMsg(p&&p.paid?'':'No payment found yet. Try again in a minute.')})});
   var up=$('upBtn');if(up)up.addEventListener('click',function(){if(up.dataset.go){up.dataset.go='';up.textContent='Checking';getPlan(true).then(function(p){up.textContent='Upgrade';var n=$('save-note');if(p&&p.plan==='agent'){if(n)n.hidden=true}else if(n){n.textContent='Still on Landlord. Try again in a minute.';n.hidden=false}});return}
-    var n=$('save-note');if(n){n.textContent='Choose Agent on the billing page. Then press Done here.';n.hidden=false}up.dataset.go='1';up.textContent='Done';window.open(PAY.portal,'_blank','noopener')});
-  var pl=$('planBtn');if(pl)pl.addEventListener('click',function(){var u=plan&&plan.paid?PAY.portal:link(role);if(u)location.href=u});
+    var n=$('save-note');if(n){n.textContent='Stripe emails you a link. Choose Agent there. Then press Done here.';n.hidden=false}up.dataset.go='1';up.textContent='Done';window.open(portal(),'_blank','noopener')});
+  var pl=$('planBtn');if(pl)pl.addEventListener('click',function(){var u=plan&&plan.paid?portal():link(role);if(u)location.href=u});
   var fg=$('au-forgot');if(fg)fg.addEventListener('click',function(){var e=$('au-email').value.trim();if(!e){say('Enter your email first.',true);return}
     if(!store.reset){say('Not available here.',true);return}say('Sending');
     store.reset(e).then(function(){say('Check your email for a reset link.')},function(err){say(err.message,true)})});
