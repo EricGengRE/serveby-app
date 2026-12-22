@@ -875,9 +875,9 @@ function plUpdate(u,r){var b=JSON.stringify(u);if(u.side!=='tenant'){if(r.tenant
   u.mtm=false;u.decision=null;u.stage='PLANNED';u.proof=false;['rentSince','holdTo','n1Filled','n1Signer','termWas'].forEach(function(k){delete u[k]});hist(u,'New lease: '+money(u.rent)+' from '+fmt(parse(r.start)).slice(4));(undoLL[u.id]=undoLL[u.id]||[]).push(b)}
 /* Tenant email: read from the lease, shown as To, kept with the unit. */
 function mailList(s){return (String(s||'').match(/[^\s,;<>]+@[^\s,;<>]+\.[^\s,;<>]+/g)||[])}
-function mailFill(u,r){if(!u||!r||!r.std||r.scan||u.side==='tenant'||r.start!==u.leaseStart)return false;var b=JSON.stringify([u.tmail||'',u.mails||[],u.email]);
+function mailFill(u,r){if(!u||!r||!r.std||r.scan||u.side==='tenant'||r.start!==u.leaseStart||/unsigned|draft|pending/i.test(r.src||''))return false;var b=JSON.stringify([u.tmail||'',u.mails||[],u.email]);
   if(!u.tmail&&r.tmail){u.tmail=r.tmail;u.mails=[]}else if(!u.tmail&&!(u.mails||[]).length&&(r.mails||[]).length)u.mails=r.mails.slice();
-  if(r.mailYes===true&&!u.email&&u.emailSet==null&&!/unsigned|draft|pending/i.test(r.src||''))u.email=true;
+  if(r.mailYes===true&&!u.email&&u.emailSet==null)u.email=true;
   if(JSON.stringify([u.tmail||'',u.mails||[],u.email])===b)return false;hist(u,'Email details read from the lease');return true}
 function mailCount(u){var n=String(u.tenant||'').split(/\s*(?:,|;|&|\/|\band\b)\s*/i).filter(function(x){return /[A-Za-z]{2}/.test(x)}).length,m=mailList(u.tmail).length;return m&&n>m?n+' tenants, '+m+(m===1?' email.':' emails.'):''}
 function toKey(k){return k==='renew'||k==='cover'?'t':'c'}
