@@ -828,7 +828,12 @@ function msgText(u,c,kind){var d=function(x){return fmt(x).slice(4)},s,b;
     else b=hi(u.tenant)+'\n\nHas your landlord sent a rent increase notice (Form N1)?\n\nFor an increase on '+d(c.anniv)+', it has to reach you by '+d(c.checkIn)+'. If one arrives, send me a photo and I will check the dates and the amount.\n\nThanks,\n'}
   if(u.exempt===true){s=String(s).replace(/\bN1\b/g,'N2');b=String(b).replace(/\bN1\b/g,'N2')}
   return {s:s,b:b}}
-function mailAsk(u){return (u.mails||[]).length?'<div class="msgs"><span class="label">'+(u.tmail?'Another tenant email?':'Tenant email?')+'</span><div class="btns" style="margin-top:6px">'+u.mails.map(function(e,i){return '<button class="btn" type="button" data-act="mailadd" data-arg="'+i+'">'+esc(e)+'</button>'}).join('')+'<button class="btn" type="button" data-act="maildone">'+(u.tmail?'Done':'None')+'</button></div>'+(u.tmail?'<p class="small muted" style="margin-top:6px">'+esc(u.tmail)+'</p>':'')+'</div>':''}
+/* Whose address is it? Matched by name only; blank when unsure. */
+function mailWho(u,e){var loc=String(e).split('@')[0].toLowerCase().replace(/[^a-z]/g,''),hit=function(nm){var t=String(nm||'').toLowerCase().replace(/[^a-z\s-]/g,'').split(/[\s-]+/).filter(function(w){return w.length>=3});if(!t.length)return false;var last=t[t.length-1],first=t[0];return loc.indexOf(last)>=0||(first.length>=4&&loc.indexOf(first)>=0)},
+  tn=String(u.tenant||'').split(/\s*,\s*|\s+and\s+/).filter(function(n){return hit(n)}),ll=hit(u.llName)||(u.landlord&&u.landlord!=='You'&&hit(u.landlord));
+  return tn.length===1&&!ll?tn[0]:ll&&!tn.length?'Landlord':''}
+function mailTag(u,e){var w=mailWho(u,e);return esc(e)+(w?' <span class="small muted">\u00b7 '+esc(w)+'</span>':'')}
+function mailAsk(u){return (u.mails||[]).length?'<div class="msgs"><span class="label">'+(u.tmail?'Another tenant email?':'Tenant email?')+'</span><div class="btns" style="margin-top:6px">'+u.mails.map(function(e,i){return '<button class="btn" type="button" data-act="mailadd" data-arg="'+i+'">'+mailTag(u,e)+'</button>'}).join('')+'<button class="btn" type="button" data-act="maildone">'+(u.tmail?'Done':'None')+'</button></div>'+(u.tmail?'<p class="small muted" style="margin-top:6px">'+esc(u.tmail)+'</p>':'')+'</div>':''}
 function msgHtml(u,c){var k=msgKinds(u,c);if(!k.length)return mailAsk(u);
   var h=mailAsk(u)+'<div class="msgs"><span class="label">Messages</span><div class="btns" style="margin-top:6px">'+k.map(function(x){return '<button class="btn'+(msgOpen&&msgOpen.id===u.id&&msgOpen.k===x[0]?' pri':'')+'" data-act="msg" data-arg="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div>';
   if(msgOpen&&msgOpen.id===u.id&&k.some(function(x){return x[0]===msgOpen.k})){var m=msgText(u,c,msgOpen.k);
@@ -971,7 +976,7 @@ function toKey(k){return k==='renew'||k==='cover'?'t':'c'}
 function toGet(u,k){return toKey(k)==='t'?(u.tmail||''):((u.contact||{}).email||'')}
 function toPut(u,k,v){v=mailList(v).join(', ');if(toKey(k)==='t'){u.tmail=v;if(v)u.mails=[]}else{u.contact=u.contact||{email:'',phone:''};u.contact.email=v}return v}
 function toHref(v){return 'mailto:'+mailList(v).map(encodeURIComponent).join(',').replace(/%40/g,'@')}
-function toRow(u,k,id){var t=toKey(k)==='t',v=toGet(u,k),pick=t&&!v&&(u.mails||[]).length?'<div class="btns" style="margin-top:6px"><span class="small muted" style="flex-basis:100%">Which is the tenant?</span>'+u.mails.map(function(e,i){return '<button class="btn" type="button" data-act="mailpick" data-arg="'+i+'">'+esc(e)+'</button>'}).join('')+'</div>':'',w=t?mailSay(u):'';
+function toRow(u,k,id){var t=toKey(k)==='t',v=toGet(u,k),pick=t&&!v&&(u.mails||[]).length?'<div class="btns" style="margin-top:6px"><span class="small muted" style="flex-basis:100%">Which is the tenant?</span>'+u.mails.map(function(e,i){return '<button class="btn" type="button" data-act="mailpick" data-arg="'+i+'">'+mailTag(u,e)+'</button>'}).join('')+'</div>':'',w=t?mailSay(u):'';
   return '<label class="small muted" style="display:block;margin-top:8px">To<input id="'+id+'" data-to="'+k+'" type="text" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="'+(t?'Tenant email':k==='owner'?'Owner email':'Client email')+'" value="'+esc(v)+'" style="width:100%;font:inherit;margin-top:4px;padding:8px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px"></label>'+pick+'<p class="small" data-mailwarn style="margin-top:4px">'+(w?'<b>'+esc(w)+'</b>':'')+'</p>'}
 function mailSay(u){return u.tmail?mailCount(u):u.email&&!(u.mails||[]).length?'Email agreed, address missing.':''}
 function mailWarn(u){[].forEach.call($('detail').querySelectorAll('[data-mailwarn]'),function(p){var w=mailSay(u);p.innerHTML=w?'<b>'+esc(w)+'</b>':''})}
@@ -1842,7 +1847,7 @@ window.SBPAY={agent:'https://buy.stripe.com/test_fZufZhdJZ6AH3Wg7OSgw000',landlo
 })();
 </script>
 <script>/* Phones can hold an old page: check for a newer build and offer it. */
-(function(){var B='Dec 23, 6:30 PM',last=0,bar=null;
+(function(){var B='Dec 23, 6:37 PM',last=0,bar=null;
   function show(){if(bar)return;bar=document.createElement('div');bar.setAttribute('role','status');bar.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--ink,#111);color:var(--bg,#fff);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));display:flex;gap:12px;align-items:center;justify-content:center;font-size:15px';
     var t=document.createElement('span');t.textContent='New version';var b=document.createElement('button');b.type='button';b.className='btn';b.textContent='Refresh';b.onclick=function(){location.replace(location.pathname+'?v='+Date.now())};var l=document.createElement('button');l.type='button';l.className='btn';l.textContent='Later';l.onclick=function(){bar.remove();bar=null;last=Date.now()+540000};bar.appendChild(t);bar.appendChild(b);bar.appendChild(l);document.body.appendChild(bar)}
   function check(){if(Date.now()-last<60000)return;last=Date.now();try{fetch(location.pathname+'?b='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){var m=/var B='([^']+)',last=0/.exec(t);if(m&&m[1]!==B)show()},function(){})}catch(e){}}
