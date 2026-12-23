@@ -411,11 +411,14 @@ window.SBlease=(function(){
     a=clean(a.replace(/,?\s*\b(?:ON|Ont\.?|Ontario)\b.*$/i,'').replace(/[,\s]+[CEWN]\d{2}\s*,?\s*$/,'').replace(/[,\s]+(?:Toronto|Mississauga|Ottawa|Hamilton|Brampton|Markham|Vaughan|North York|Scarborough|Etobicoke|Richmond Hill|Oakville|Burlington)\s*,?\s*$/i,''));
     if(!un){m=/^(\d+[A-Za-z]?\s+.*?\b(?:St|Street|Ave|Avenue|Rd|Road|Way|Blvd|Boulevard|Dr|Drive|Cres|Crescent|Crt|Court|Pl|Place|Lane|Mews|Quay|Terr|Terrace|Pkwy|Sq|Square|Cir|Circle|W|E|N|S|West|East|North|South))\.?,?\s+([A-Za-z]?\d+[A-Za-z0-9]*)$/i.exec(a);if(m){a=m[1];un=m[2]}}
     return clean(a)+(un?' #'+un:'')}
+  function near(a,b){if(Math.abs(a.length-b.length)>2||a.length<4)return false;var p=[],i,j;for(j=0;j<=b.length;j++)p[j]=j;for(i=1;i<=a.length;i++){var q=[i];for(j=1;j<=b.length;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a.charAt(i-1)===b.charAt(j-1)?0:1));p=q}return p[b.length]<=2}
   function from400(lines,text){if(!/Agreement to Lease|Form 400\b/i.test(text)||!/PREMISES\s*:/i.test(text)||!/TERM OF LEASE/i.test(text))return null;
     var ix=function(rx,from){for(var i=from||0;i<lines.length;i++)if(rx.test(lines[i].t))return i;return -1},strip=function(x){return clean(String(x).replace(/[.\u2026]{3,}/g,' '))},q,o={addr:'',tenant:'',rent:null,start:'',end:'',flag:''};
     var ti=ix(/\bTENANT\s*:/),tj=ti>=0?ix(/Full legal names? of all Tenants/i,ti):-1;
     if(ti>=0){var sg=[];if(ti>0&&Math.abs(lines[ti-1].y-lines[ti].y)<=18&&!/20\s*\.{3}|day of|dated this|Agreement|[.\u2026]{6}|:/i.test(lines[ti-1].t))sg.push(lines[ti-1].t);sg.push(lines[ti].t.replace(/.*\bTENANT\s*:/,''));
-      for(q=ti+1;q<tj&&q<ti+3;q++)sg.push(lines[q].t);o.tenant=strip(sg.join(' ').replace(/\(?Full legal names?.*$/i,''));if(!/[A-Za-z]{2}/.test(o.tenant)||/INITIALS|LANDLORD|:\s*$/i.test(o.tenant))o.tenant=''}
+      for(q=ti+1;q<tj&&q<ti+3;q++)sg.push(lines[q].t);o.tenant=strip(sg.join(' ').replace(/\(?Full legal names?.*$/i,''));/* A corrected name can leave the first try hidden under it: keep the correction. */
+      var dm=/^(\S+) (\S+) \1 (\S+)(?= |$)/.exec(o.tenant);if(dm&&dm[2].toLowerCase()!==dm[3].toLowerCase()&&near(dm[2].toLowerCase(),dm[3].toLowerCase()))o.tenant=o.tenant.slice(dm[1].length+dm[2].length+2);
+      if(!/[A-Za-z]{2}/.test(o.tenant)||/INITIALS|LANDLORD|:\s*$/i.test(o.tenant))o.tenant=''}
     var pi=ix(/premises known as/i),pj=pi>=0?ix(/TERM OF LEASE/i,pi):-1;
     if(pi>=0){var a=lines[pi].t.replace(/.*premises known as\s*:?/i,'');for(q=pi+1;q<(pj>=0?pj:pi+3)&&q<pi+5;q++){if(/^\s*2\.(\s|$)/.test(lines[q].t))break;a+=' '+lines[q].t}a=strip(a).replace(/[\u2013\u2014_-]{3,}/g,' ').replace(/\s(?:\d{1,2}|one|two|six|twelve|eighteen)\s*(?:\(\s*\d+\s*\)\s*)?(?:years?|yrs?|months?|mths?)\b.*$/i,'');if(/\d/.test(a)&&/[A-Za-z]{3}/.test(a))o.addr=addr400(a)}
     if(pj>=0){var ci=ix(/commencing/i,pj),e=ci>=0&&ci<pj+4?ci:pj+1,tw=[];for(q=Math.max(pi+1,pj-1);q<=e&&q<lines.length;q++)tw.push(lines[q].t);tw=strip(tw.join(' '));
@@ -1836,7 +1839,7 @@ window.SBPAY={agent:'https://buy.stripe.com/test_fZufZhdJZ6AH3Wg7OSgw000',landlo
 })();
 </script>
 <script>/* Phones can hold an old page: check for a newer build and offer it. */
-(function(){var B='Dec 23, 6:13 PM',last=0,bar=null;
+(function(){var B='Dec 23, 6:17 PM',last=0,bar=null;
   function show(){if(bar)return;bar=document.createElement('div');bar.setAttribute('role','status');bar.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--ink,#111);color:var(--bg,#fff);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));display:flex;gap:12px;align-items:center;justify-content:center;font-size:15px';
     var t=document.createElement('span');t.textContent='New version';var b=document.createElement('button');b.type='button';b.className='btn';b.textContent='Refresh';b.onclick=function(){location.replace(location.pathname+'?v='+Date.now())};bar.appendChild(t);bar.appendChild(b);document.body.appendChild(bar)}
   function check(){if(Date.now()-last<60000)return;last=Date.now();try{fetch(location.pathname+'?b='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){var m=/var B='([^']+)',last=0/.exec(t);if(m&&m[1]!==B)show()},function(){})}catch(e){}}
