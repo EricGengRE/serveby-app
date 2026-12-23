@@ -411,7 +411,7 @@ window.SBlease=(function(){
     a=clean(a.replace(/,?\s*\b(?:ON|Ont\.?|Ontario)\b.*$/i,'').replace(/[,\s]+[CEWN]\d{2}\s*,?\s*$/,'').replace(/[,\s]+(?:Toronto|Mississauga|Ottawa|Hamilton|Brampton|Markham|Vaughan|North York|Scarborough|Etobicoke|Richmond Hill|Oakville|Burlington)\s*,?\s*$/i,''));
     if(!un){m=/^(\d+[A-Za-z]?\s+.*?\b(?:St|Street|Ave|Avenue|Rd|Road|Way|Blvd|Boulevard|Dr|Drive|Cres|Crescent|Crt|Court|Pl|Place|Lane|Mews|Quay|Terr|Terrace|Pkwy|Sq|Square|Cir|Circle|W|E|N|S|West|East|North|South))\.?,?\s+([A-Za-z]?\d+[A-Za-z0-9]*)$/i.exec(a);if(m){a=m[1];un=m[2]}}
     return clean(a)+(un?' #'+un:'')}
-  function from400(lines,text){if(!/Agreement to Lease/i.test(text)||!/PREMISES\s*:/i.test(text)||!/TERM OF LEASE/i.test(text))return null;
+  function from400(lines,text){if(!/Agreement to Lease|Form 400\b/i.test(text)||!/PREMISES\s*:/i.test(text)||!/TERM OF LEASE/i.test(text))return null;
     var ix=function(rx,from){for(var i=from||0;i<lines.length;i++)if(rx.test(lines[i].t))return i;return -1},strip=function(x){return clean(String(x).replace(/[.\u2026]{3,}/g,' '))},q,o={addr:'',tenant:'',rent:null,start:'',end:'',flag:''};
     var ti=ix(/\bTENANT\s*:/),tj=ti>=0?ix(/Full legal names? of all Tenants/i,ti):-1;
     if(ti>=0){var sg=[];if(ti>0&&Math.abs(lines[ti-1].y-lines[ti].y)<=18&&!/20\s*\.{3}|day of|dated this|Agreement|[.\u2026]{6}|:/i.test(lines[ti-1].t))sg.push(lines[ti-1].t);sg.push(lines[ti].t.replace(/.*\bTENANT\s*:/,''));
@@ -439,7 +439,7 @@ window.SBlease=(function(){
     return Promise.all([ocrWorker(),page.render({canvasContext:x,viewport:vp}).promise]).then(function(r){return r[0].recognize(c)}).then(function(r){c.width=c.height=1;return {data:r.data,k:k,h:v.height}})}
   /* Words close together become one cell, so labels and values keep their columns. */
   function ocrLines(o){var L=[];(o.data.lines||[]).forEach(function(l){var k=[],cur=null,y=o.h-((l.bbox.y0+l.bbox.y1)/2)/o.k;l.words.forEach(function(w){var t=String(w.text||'').trim();if(!t||!/[A-Za-z0-9$]/.test(t))return;var x0=w.bbox.x0/o.k,x1=w.bbox.x1/o.k;
-      var cf=w.confidence==null?100:w.confidence;if(cur&&x0-cur.e<9){cur.s+=' '+t;cur.e=x1;if(cf<cur.c)cur.c=cf}else{cur={x:x0,y:y,s:t,e:x1,c:cf};k.push(cur)}});if(k.length)L.push({y:y,k:k,t:k.map(function(t){return t.s}).join(' ')})});
+      var cf=w.confidence==null?100:w.confidence;if(cur&&x0-cur.e<9){cur.s+=' '+t;cur.e=x1;if(cf<cur.c)cur.c=cf;cur.w.push([t,cf])}else{cur={x:x0,y:y,s:t,e:x1,c:cf,w:[[t,cf]]};k.push(cur)}});if(k.length)L.push({y:y,k:k,t:k.map(function(t){return t.s}).join(' ')})});
     L.sort(function(a,b){return b.y-a.y});var out=[];L.forEach(function(l){var p=out[out.length-1];if(p&&Math.abs(p.y-l.y)<=4){p.k=p.k.concat(l.k).sort(function(a,b){return a.x-b.x});p.t=p.k.map(function(t){return t.s}).join(' ')}else out.push(l)});return out}
   /* Photos of a paper lease: even out the light, straighten the lines, then read like a scan. */
   function flat(px,w,h){var B=32,gw=Math.ceil(w/B),gh=Math.ceil(h/B),g=new Uint8Array(w*h),i,x,y,bg=new Float32Array(gw*gh);
@@ -491,11 +491,19 @@ window.SBlease=(function(){
   /* A phone can stop the reader in the background. Start a new one and try once more, then once smaller. */
   function recogSafe(g,w,h){return recogPage(g,w,h).catch(function(e){if(e&&e.message==='scan reader')throw e;var o=ow;ow=null;if(o)o.then(function(x){x.terminate()},function(){}).catch(function(){});return recogPage(g,w,h).catch(function(e2){if(e2&&e2.message==='scan reader')throw e2;throw new Error('reader: '+why(e2))})})}
   function pageNo(L){for(var i=L.length-1;i>=0;i--){var m=/\bPage\s+(\d{1,2})\s+of\b/i.exec(L[i].t);if(m)return +m[1]}return 99}
-  function fromPages(P){var L=[].concat.apply([],P.slice().sort(function(a,b){return pageNo(a)-pageNo(b)})),o;photo=true;try{o=parseAll(L,null,[])}finally{photo=false}o=strict(o,L);if(o.addr&&!/^\d+[A-Za-z]?\s+[A-Z0-9]/.test(o.addr))o.addr='';o.flag=o.flag.replace('From scan','From photo'+(o.addr&&o.addr.indexOf('#')<0?' \u00b7 No unit number':'')+(o.tenant?' \u00b7 Check name':' \u00b7 No tenant name'));o.photo=true;o.pages=P;return o}
+  /* A photo value stands only if the reader was sure of the word it came from. */
+  function doubt(o,L){var hi=[],i,j,q;for(i=0;i<L.length;i++)for(j=0;j<(L[i].k||[]).length;j++){var w=L[i].k[j].w||[];for(q=0;q<w.length;q++)if(w[q][1]>=55){var d=w[q][0].replace(/\D/g,'');if(d)hi.push(d)}}
+    function has(t){for(var i=0;i<hi.length;i++)if(hi[i].indexOf(t)>=0)return true;return false}
+    function day(t){var n=String(+t);for(var i=0;i<hi.length;i++)if(hi[i]===n||hi[i]==='0'+n||(hi[i].length>=6&&hi[i].indexOf(n)>=0))return true;return false}
+    function dt(d){return !d||(has(d.slice(0,4))&&day(d.slice(8,10)))}
+    if(o.addr&&!(o.addr.match(/\d+/g)||[]).every(has))o.addr='';
+    if(o.rent&&!has(String(Math.round(o.rent))))o.rent=null;
+    if(!dt(o.start)){o.start='';if(o.f400)o.end=''}if(!o.f400&&!dt(o.end))o.end='';return o}
+  function fromPages(P){var L=[].concat.apply([],P.slice().sort(function(a,b){return pageNo(a)-pageNo(b)})),o;photo=true;try{o=parseAll(L,null,[])}finally{photo=false}o=strict(o,L);o=doubt(o,L);if(o.addr&&!/^\d+[A-Za-z]?\s+[A-Z0-9]/.test(o.addr))o.addr='';o.flag=o.flag.replace('From scan','From photo'+(o.addr&&o.addr.indexOf('#')<0?' \u00b7 No unit number':'')+(o.tenant?' \u00b7 Check name':' \u00b7 No tenant name'));o.photo=true;o.pages=P;return o}
   function photos(files,prev){var P=(prev||[]).slice(),bad=0,i=0,broke='',info='';
     function full(){if(!P.length)return false;var L=[].concat.apply([],P),tx=L.map(function(l){return l.t}).join(' '),o=fromPages(P);return o.std&&o.addr&&o.rent&&o.start&&o.tenant&&/Total Rent \(Lawful Rent\)/i.test(tx)&&!/Check rent/.test(o.flag)}
     function step(){if(i>=files.length||(i>1&&full()))return Promise.resolve();i++;if(api.say)api.say('Reading photo '+i+' of '+files.length);var sz='';return photoPix(files[i-1]).catch(function(e){throw new Error('photo: '+why(e))}).then(function(p){sz=p.w+'x'+p.h;return photoLines(p.px,p.w,p.h,recogSafe)}).then(function(L){if(L)P.push(L);else{bad++;info=sz+', '+(photoLines.n||0)+' words'}},function(e){if(e&&e.message==='scan reader')throw e;broke=why(e)}).then(step)}
-    return step().then(function(){var o=P.length?fromPages(P):{addr:'',tenant:'',rent:null,start:'',end:'',flag:'',photo:true,pages:[]};o.bad=bad;o.broke=broke;o.info=info;o.note=!P.length?(broke?(/^photo/.test(broke)?'Photo did not open. ':'Reader stopped. ')+'Try again. ('+broke+')':'No lease text found. Retake the page closer. ('+info+')'):(!o.addr||!o.rent||!o.start)?'Add the missing page, or type it in.':bad?bad+(bad===1?' photo':' photos')+' not clear.':'';return o})}
+    return step().then(function(){var o=P.length?fromPages(P):{addr:'',tenant:'',rent:null,start:'',end:'',flag:'',photo:true,pages:[]};o.bad=bad;o.broke=broke;o.info=info;o.note=!P.length?(broke?(/^photo/.test(broke)?'Photo did not open. ':'Reader stopped. ')+'Try again. ('+broke+')':'No lease text found. Retake the page closer. ('+info+')'):(!o.addr&&!o.rent&&!o.start)?'Not clear. Add the PDF instead.':(!o.addr||!o.rent||!o.start)?'Add the missing page, or type it in.':bad?bad+(bad===1?' photo':' photos')+' not clear.':'';return o})}
   function printed(lines){return lines.filter(function(l){return !/Docusign Envelope ID/i.test(l.t)}).map(function(l){return l.t}).join('').replace(/\s/g,'').length}
   function pageLines(page){return Promise.all([page.getTextContent(),page.getAnnotations().catch(function(){return []})]).then(function(r){var k=[];
     r[0].items.forEach(function(it,ix){if(it.str&&it.str.trim())k.push(it.transform?{x:it.transform[4],y:it.transform[5],s:it.str}:{x:0,y:-ix*10,s:it.str})});
