@@ -379,8 +379,11 @@ window.SBlease=(function(){
     if(li>=0){var lab=lines[li].k,xNo=null,xNm=null;lab.forEach(function(k){if(xNo==null&&/Street\s*Number/i.test(k.s))xNo=k.x;if(xNm==null&&/Street\s*Name/i.test(k.s))xNm=k.x});
       if(xNo==null||xNm==null){lab.forEach(function(k){var p=k.s.search(/Street Number/i);if(p>=0&&xNo==null)xNo=k.x+p*4.5;p=k.s.search(/Street Name/i);if(p>=0&&xNm==null)xNm=k.x+p*4.5})}
       var v=lines[li+1];if(v&&!/City\/Town/i.test(v.t)&&xNo!=null&&xNm!=null){var un='',no='',st='';v.k.forEach(function(k){if(k.x<xNo-8)un+=' '+k.s;else if(k.x<xNm-8)no+=' '+k.s;else st+=' '+k.s});
+        /* Street name dropped to its own line */
+        var v2=lines[li+2];if(!clean(st)&&clean(no)&&v2&&v2.k.length===1&&!/City\/Town|Province|Postal/i.test(v2.t)&&/^[A-Za-z][A-Za-z.' -]{2,40}$/.test(clean(v2.t)))st=v2.t;
         o.addr=clean(clean(no)+' '+clean(st))+(clean(un)?' #'+clean(un).replace(/^#/,''):'')}}
     o.start=dateAfter(text,/tenancy starts on:?/i,90);
+    if(!o.start){for(i=1;i<lines.length;i++)if(/tenancy starts on/i.test(lines[i].t)){var up=lines[i-1].t;if(!/Term of Tenancy|fixed length|ending on/i.test(up)){var ud=dates(up);if(ud.length===1)o.start=ud[0].d}break}}
     var e=/fixed length of time ending on:?/i.exec(text);if(e){var seg=text.substr(e.index+e[0].length,120),cut=seg.search(/a monthly tenancy/i);if(cut>=0)seg=seg.slice(0,cut);o.end=(dates(seg)[0]||{}).d||''}
     o.rent=moneyAfter(text,/Total Rent \(Lawful Rent\)/i,60)||moneyAfter(text,/Base rent for the rental unit/i,60);
     var tl=-1;for(i=0;i<lines.length;i++){if(/Last ?Name/i.test(lines[i].t)&&/First ?Name/i.test(lines[i].t)){tl=i;break}}
@@ -414,7 +417,7 @@ window.SBlease=(function(){
   function near(a,b){if(Math.abs(a.length-b.length)>2||a.length<4)return false;var p=[],i,j;for(j=0;j<=b.length;j++)p[j]=j;for(i=1;i<=a.length;i++){var q=[i];for(j=1;j<=b.length;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a.charAt(i-1)===b.charAt(j-1)?0:1));p=q}return p[b.length]<=2}
   function from400(lines,text){if(!/Agreement to Lease|Form 400\b/i.test(text)||!/PREMISES\s*:/i.test(text)||!/TERM OF LEASE/i.test(text))return null;
     var ix=function(rx,from){for(var i=from||0;i<lines.length;i++)if(rx.test(lines[i].t))return i;return -1},strip=function(x){return clean(String(x).replace(/[.\u2026]{3,}/g,' '))},q,o={addr:'',tenant:'',rent:null,start:'',end:'',flag:''};
-    var ti=ix(/\bTENANT\s*:/),tj=ti>=0?ix(/Full legal names? of all Tenants/i,ti):-1;
+    var ti=ix(/\bTENANT\s*:/),tj;for(q=ti;q>=0;q=ix(/\bTENANT\s*:/,q+1)){var fj=ix(/Full legal names? of all Tenants/i,q);if(fj>=0&&fj<=q+3){ti=q;break}}tj=ti>=0?ix(/Full legal names? of all Tenants/i,ti):-1;
     if(ti>=0){var sg=[];if(ti>0&&Math.abs(lines[ti-1].y-lines[ti].y)<=18&&!/20\s*\.{3}|day of|dated this|Agreement|[.\u2026]{6}|:/i.test(lines[ti-1].t))sg.push(lines[ti-1].t);sg.push(lines[ti].t.replace(/.*\bTENANT\s*:/,''));
       for(q=ti+1;q<tj&&q<ti+3;q++)sg.push(lines[q].t);o.tenant=strip(sg.join(' ').replace(/\(?Full legal names?.*$/i,''));/* A corrected name can leave the first try hidden under it: keep the correction. */
       var dm=/^(\S+) (\S+) \1 (\S+)(?= |$)/.exec(o.tenant);if(dm&&dm[2].toLowerCase()!==dm[3].toLowerCase()&&near(dm[2].toLowerCase(),dm[3].toLowerCase()))o.tenant=o.tenant.slice(dm[1].length+dm[2].length+2);
@@ -507,7 +510,7 @@ window.SBlease=(function(){
     function full(){if(!P.length)return false;var L=[].concat.apply([],P),tx=L.map(function(l){return l.t}).join(' '),o=fromPages(P);return o.std&&o.addr&&o.rent&&o.start&&o.tenant&&/Total Rent \(Lawful Rent\)/i.test(tx)&&!/Check rent/.test(o.flag)}
     function step(){if(i>=files.length||(i>1&&full()))return Promise.resolve();i++;if(api.say)api.say('Reading photo '+i+' of '+files.length);var sz='';return photoPix(files[i-1]).catch(function(e){throw new Error('photo: '+why(e))}).then(function(p){sz=p.w+'x'+p.h;return photoLines(p.px,p.w,p.h,recogSafe)}).then(function(L){if(L)P.push(L);else{bad++;info=sz+', '+(photoLines.n||0)+' words'}},function(e){if(e&&e.message==='scan reader')throw e;broke=why(e)}).then(step)}
     return step().then(function(){var o=P.length?fromPages(P):{addr:'',tenant:'',rent:null,start:'',end:'',flag:'',photo:true,pages:[]};o.bad=bad;o.broke=broke;o.info=info;o.note=!P.length?(broke?(/^photo/.test(broke)?'Photo did not open. ':'Reader stopped. ')+'Try again. ('+broke+')':'No lease text found. Retake the page closer. ('+info+')'):(!o.addr&&!o.rent&&!o.start)?'Not clear. Add the PDF instead.':(!o.addr||!o.rent||!o.start)?'Add the missing page, or type it in.':bad?bad+(bad===1?' photo':' photos')+' not clear.':'';return o})}
-  function printed(lines){return lines.filter(function(l){return !/Docusign Envelope ID/i.test(l.t)}).map(function(l){return l.t}).join('').replace(/\s/g,'').length}
+  function printed(lines){return lines.filter(function(l){return !/Docusign Envelope ID|dotloop|DigiSign Verified|Authentisign ID/i.test(l.t)}).map(function(l){return l.t}).join('').replace(/\s/g,'').length}
   function pageLines(page){return Promise.all([page.getTextContent(),page.getAnnotations().catch(function(){return []})]).then(function(r){var k=[];
     r[0].items.forEach(function(it,ix){if(it.str&&it.str.trim())k.push(it.transform?{x:it.transform[4],y:it.transform[5],s:it.str}:{x:0,y:-ix*10,s:it.str})});
     r[1].forEach(function(a){if(a.subtype==='Widget'&&typeof a.fieldValue==='string'&&a.fieldValue.trim()&&a.rect)k.push({x:a.rect[0],y:a.rect[1]+2,s:a.fieldValue});else if(a.subtype==='FreeText'&&a.rect){var ft=(a.textContent&&a.textContent.join?a.textContent.join(' '):'')||(a.contentsObj&&a.contentsObj.str)||a.contents||'';if(String(ft).trim())k.push({x:a.rect[0],y:a.rect[1]+2,s:String(ft)})}});
@@ -537,6 +540,7 @@ window.SBlease=(function(){
       var es=endsIn(lines,o.start),late=es.filter(function(d){return d>o.start}).sort();if(o.end&&es.indexOf(o.end)<0)es.push(o.end);
       if(late.length&&(!o.end||late[late.length-1]>o.end))o.end=late[late.length-1];else if(!o.end&&es.length)o.end=es[0];
       o.flag=(o.end&&o.start&&o.end<=o.start)||es.length>1?'Check end date':'';if(o.f400)o.flag=[o.flag,f4.flag,o.start&&!o.end?'No end date':'','From offer'].filter(Boolean).join(' \u00b7 ');
+      if(o.addr&&!/^\d+[A-Za-z]?\s+[A-Za-z0-9]/.test(o.addr))o.addr='';
       o.note=text.replace(/\s/g,'').length<40?'Scan. Type it in.':(!o.addr&&!o.rent&&!o.start)?'Not read. Type it in.':'';
       o.std=isStd;if(isStd){var ml=mailOf(lines,fields);o.mailYes=ml.mailYes;o.tmail=ml.tmail;o.mails=ml.mails}return o}
   /* A scan never gets a guess: a value that does not look right, or that the page itself does not confirm, stays blank or is flagged. */
@@ -550,14 +554,17 @@ window.SBlease=(function(){
     o.flag=['From scan'].concat(fl,o.flag||[]).filter(Boolean).join(' \u00b7 ');o.scan=true;
     o.note=(!o.addr&&!o.rent&&!o.start)?'Scan not clear. Type it in.':(!o.addr||!o.rent||!o.start)?'Scan not clear. Fill the blanks.':'';return o}
   function rentWords(tx,n){var i=tx.search(/RENT\s*:\s*The/i);if(i<0)return false;var seg=tx.slice(i,i+420).replace(/payable in advance[\s\S]*$/i,'').replace(/^[\s\S]*?sum of/i,'').replace(/\b\d{1,2}\s*\/\s*100\b/g,' '),w=w2n(seg.replace(/\d[\d,.]*/g,' '));return w===Math.round(n)}
-  function scan(doc,n){var L=[],i=0,o=null;function step(){if(i>=n)return Promise.resolve(o);i++;if(api.say)api.say('Reading scan, page '+i);
+  function scan(doc,n,list){var L=[],i=0,c=0,o=null;function step(){if(list?c>=list.length:i>=n)return Promise.resolve(o);i=list?list[c]:i+1;c++;if(api.say)api.say('Reading scan, page '+i);
       return doc.getPage(i).then(function(p){return (window.SBocr||ocrPage)(p,i)}).then(function(r){L=L.concat(ocrLines(r));o=parseAll(L,null,[]);var tx=L.map(function(l){return l.t}).join(' ');
-        var tot=/Total Rent \(Lawful Rent\)/i.test(tx);if((o.std&&o.start&&o.rent&&tot)||o.f400||(!o.std&&!o.f400&&o.addr&&o.rent&&o.start&&o.end)||(i>=2&&!/tenan|lease|rent/i.test(tx)))return o;return step()})}
+        var tot=/Total Rent \(Lawful Rent\)/i.test(tx);if((o.std&&o.start&&o.rent&&tot)||o.f400||(!o.std&&!o.f400&&o.addr&&o.rent&&o.start&&o.end)||(c>=2&&!/tenan|lease|rent/i.test(tx))||/Agreement of Purchase and Sale|Representation Agreement/i.test(tx))return o;return step()})}
     return step().then(function(o){return o?strict(o,L):o})}
   function read(buf,name){return load().then(function(pdfjs){return pdfjs.getDocument({data:buf,enableXfa:true}).promise}).then(function(doc){
-    var n=Math.min(doc.numPages,5),ps=[],xs=[],i;for(i=1;i<=n;i++){ps.push(doc.getPage(i).then(pageLines));xs.push(doc.getPage(i).then(function(p){return p.getXfa?p.getXfa():null}).catch(function(){return null}))}
-    return Promise.all([Promise.all(ps),doc.getFieldObjects?doc.getFieldObjects().catch(function(){return null}):null,Promise.all(xs)]).then(function(r){
-      var o=parseAll([].concat.apply([],r[0]),r[1],r[2]);if((o.addr&&o.rent&&o.start)||r[2].some(Boolean)||printed([].concat.apply([],r[0].slice(0,3)))>=450)return o;
+    var n=Math.min(doc.numPages,5),ps=[],xs=[],i,more=[];for(i=n+1;i<=Math.min(doc.numPages,8);i++)more.push(doc.getPage(i).then(pageLines));for(i=1;i<=n;i++){ps.push(doc.getPage(i).then(pageLines));xs.push(doc.getPage(i).then(function(p){return p.getXfa?p.getXfa():null}).catch(function(){return null}))}
+    return Promise.all([Promise.all(ps),doc.getFieldObjects?doc.getFieldObjects().catch(function(){return null}):null,Promise.all(xs),Promise.all(more).catch(function(){return []})]).then(function(r){
+      var o=parseAll([].concat.apply([],r[0]),r[1],r[2]);if((o.addr&&o.rent&&o.start)||r[2].some(Boolean)||(printed([].concat.apply([],r[0].slice(0,3)))>=450&&(o.addr||o.rent||o.start)))return o;
+      /* Typed cover sheet, scanned pages behind it: read only the picture pages. */
+      var pic=[];r[0].concat(r[3]).forEach(function(pl,ix){if(printed(pl)<80)pic.push(ix+1)});
+      if(printed([].concat.apply([],r[0].slice(0,3)))>=450){if(!pic.length)return o;return scan(doc,0,pic.slice(0,4)).then(function(q){return q&&(q.addr||q.rent||q.start)?q:o},function(){return o})}
       return scan(doc,n).then(function(q){return q||o},function(){if(!o.note)return o;o.note='Scan not read. Type it in.';return o})})})}
   var api={read:read,photos:photos,_photoLines:photoLines,_fromPages:fromPages,_dates:dates,lib:load,_w2n:w2n,_addr400:addr400,say:null};return api})();
 </script>
@@ -1847,7 +1854,7 @@ window.SBPAY={agent:'https://buy.stripe.com/test_fZufZhdJZ6AH3Wg7OSgw000',landlo
 })();
 </script>
 <script>/* Phones can hold an old page: check for a newer build and offer it. */
-(function(){var B='Dec 23, 6:37 PM',last=0,bar=null;
+(function(){var B='Dec 23, 6:52 PM',last=0,bar=null;
   function show(){if(bar)return;bar=document.createElement('div');bar.setAttribute('role','status');bar.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--ink,#111);color:var(--bg,#fff);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));display:flex;gap:12px;align-items:center;justify-content:center;font-size:15px';
     var t=document.createElement('span');t.textContent='New version';var b=document.createElement('button');b.type='button';b.className='btn';b.textContent='Refresh';b.onclick=function(){location.replace(location.pathname+'?v='+Date.now())};var l=document.createElement('button');l.type='button';l.className='btn';l.textContent='Later';l.onclick=function(){bar.remove();bar=null;last=Date.now()+540000};bar.appendChild(t);bar.appendChild(b);bar.appendChild(l);document.body.appendChild(bar)}
   function check(){if(Date.now()-last<60000)return;last=Date.now();try{fetch(location.pathname+'?b='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){var m=/var B='([^']+)',last=0/.exec(t);if(m&&m[1]!==B)show()},function(){})}catch(e){}}
