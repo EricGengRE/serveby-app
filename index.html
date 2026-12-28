@@ -905,7 +905,9 @@ function renderDetail(){
 var msgOpen=null;
 function hi(n){n=String(n||'').trim();return (!n||n==='You'||n==='Tenant')?'Hi,':'Hi '+n.split(/[ ,&]/)[0]+','}
 /* Fill N1: puts this unit's own figures into the Board's official form on the user's device. Signature stays blank. Nothing is sent. */
-var N1SRC='N1.pdf',n1Edit=false,n1Doc=null;
+var N1SRC='N1.pdf',N1URL='https://tribunalsontario.ca/documents/ltb/Notices%20of%20Rent%20Increase%20%26%20Instructions/N1.pdf',n1Edit=false,n1Doc=null;
+/* Form filling is offered on listed accounts only, until the Law Society answers. Others get the Board's own form. */
+function formsOk(){return window.SBforms===true}
 function n1Who(u){var ll=(window.SBROLE==='landlord'),nm=u.llName||'',ad=u.llAddr||'';
   if(!nm&&!ll&&u.landlord&&!/^(you|not your client)$/i.test(u.landlord))nm=u.landlord;
   if(ll&&(!nm||!ad)){var o=units.filter(function(x){return x.llName&&x.llAddr})[0];if(o){nm=nm||o.llName;ad=ad||o.llAddr}}
@@ -913,6 +915,7 @@ function n1Who(u){var ll=(window.SBROLE==='landlord'),nm=u.llName||'',ad=u.llAdd
 function n1Box(u){var w=n1Who(u),ll=(window.SBROLE==='landlord'),need=n1Edit||!w.name||!w.addr,st='width:100%;font:inherit;padding:8px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px';
   var h='<div id="n1fill" style="margin-top:10px">';
   if(u.exempt===true)return h+'<div class="btns" style="margin-top:8px"><a class="btn pri" id="n2-get" href="https://tribunalsontario.ca/documents/ltb/Notices%20of%20Rent%20Increase%20%26%20Instructions/N2.pdf" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block">Get N2</a></div><p class="small muted" id="n1-note" style="margin-top:6px">Exempt unit. Use Board form N2.</p></div>';
+  if(!formsOk())return h+'<div class="btns" style="margin-top:8px"><a class="btn pri" id="n1-get" href="'+N1URL+'" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block">Get N1</a></div><p class="small muted" id="n1-note" style="margin-top:6px">Official Board form.</p></div>';
   if(need)h+='<label class="small muted">'+(ll?'Landlord name':'Owner name')+'<input id="n1-name" value="'+esc(w.name)+'" autocomplete="name" style="'+st+';margin:4px 0 8px"></label><label class="small muted">'+(ll?'Landlord address':'Owner address')+'<textarea id="n1-addr" rows="2" style="'+st+';margin-top:4px">'+esc(w.addr)+'</textarea></label>';
   h+='<div class="btns" style="margin-top:8px"><button class="btn pri" data-act="n1fill">Fill N1</button>'+(need?'':'<button class="btn" data-act="n1edit">'+(ll?'Landlord':'Owner')+'</button>')+'</div><p class="small muted" id="n1-note" style="margin-top:6px" aria-live="polite">Official Board form. You check, sign and serve it.</p><div id="n1-view" hidden></div></div>';
   return h}
@@ -1051,6 +1054,7 @@ $('detail').addEventListener('click',function(e){var b=e.target.closest('[data-a
   if(a==='n1clear'){var pc=$('n1s-pad');if(pc)pc.getContext('2d').clearRect(0,0,pc.width,pc.height);n1Ink=null;return}
   if(a==='n1send'){n1Send(u,view(u));return}
   if(a==='n1close'){var nv=$('n1-view');if(nv){nv.hidden=true;nv.innerHTML=''}return}
+  if(a==='n1fill'&&!formsOk())return;
   if(a==='n1fill'){var nn=$('n1-name'),na=$('n1-addr'),w=n1Who(u),nm=(nn?nn.value:w.name).trim(),ad=(na?na.value:w.addr).trim(),note=function(t){var e=$('n1-note');if(e)e.textContent=t};
     if(!nm||!ad){note('Add the name and address first.');return}
     var first=!u.n1Filled;u.llName=nm;u.llAddr=ad;u.n1Filled=true;if(first)hist(u,'N1 filled for review');n1Edit=false;
@@ -1989,7 +1993,12 @@ window.SBPAY={agent:'https://buy.stripe.com/test_fZufZhdJZ6AH3Wg7OSgw000',landlo
   ['click','change','input'].forEach(function(ev){document.addEventListener(ev,function(){if(ready)queue()},true)});
   document.addEventListener('visibilitychange',function(){if(document.hidden)flush()});
   window.SBonRole=function(r){role=r;gate();if(ready)flush()};
-  function enter(){b.classList.remove('authing');$('p-auth').hidden=true;$('outBtn').hidden=false;
+  var FORMS=['5460e23a47cdf67ae794744bee821559f02c954a501f6307c95bf192c7cfc13a'];
+  function formsCheck(){window.SBforms=false;var m=store.me?store.me():null,e=m&&m.email?String(m.email).trim().toLowerCase():'',c=window.crypto;
+    if(!e||!c||!c.subtle||!window.TextEncoder)return;
+    c.subtle.digest('SHA-256',new TextEncoder().encode(e)).then(function(buf){var a=new Uint8Array(buf),h='',i;for(i=0;i<a.length;i++)h+=(a[i]<16?'0':'')+a[i].toString(16);
+      if(FORMS.indexOf(h)<0)return;window.SBforms=true;if(window.SB&&window.SBROLE)window.SB.open(window.SB.cur())},function(){})}
+  function enter(){formsCheck();b.classList.remove('authing');$('p-auth').hidden=true;$('outBtn').hidden=false;
     store.load().then(function(row){
       var d=row&&row.data&&Array.isArray(row.data.units)?row.data:{v:1,units:[],files:[]};
       window.SBio.importAll(JSON.stringify({v:1,units:d.units,files:d.files||[],prefs:d.prefs||{}}));
@@ -2055,7 +2064,7 @@ window.SBPAY={agent:'https://buy.stripe.com/test_fZufZhdJZ6AH3Wg7OSgw000',landlo
 })();
 </script>
 <script>/* Phones can hold an old page: check for a newer build and offer it. */
-(function(){var B='Dec 28, 4:51 PM',last=0,bar=null;
+(function(){var B='Dec 28, 5:08 PM',last=0,bar=null;
   function show(){if(bar)return;bar=document.createElement('div');bar.setAttribute('role','status');bar.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--ink,#111);color:var(--bg,#fff);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));display:flex;gap:12px;align-items:center;justify-content:center;font-size:15px';
     var t=document.createElement('span');t.textContent='New version';var b=document.createElement('button');b.type='button';b.className='btn';b.textContent='Refresh';b.onclick=function(){location.replace(location.pathname+'?v='+Date.now())};var l=document.createElement('button');l.type='button';l.className='btn';l.textContent='Later';l.onclick=function(){bar.remove();bar=null;last=Date.now()+540000};bar.appendChild(t);bar.appendChild(b);bar.appendChild(l);document.body.appendChild(bar)}
   function check(){if(Date.now()-last<60000)return;last=Date.now();try{fetch(location.pathname+'?b='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){var m=/var B='([^']+)',last=0/.exec(t);if(m&&m[1]!==B)show()},function(){})}catch(e){}}
