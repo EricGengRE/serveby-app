@@ -445,8 +445,20 @@ window.SBlease=(function(){
     ow=new Promise(function(ok,no){if(window.Tesseract){ok();return}var sc=document.createElement('script');sc.src=OCR+'tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=function(){ok()};sc.onerror=function(){no(new Error('scan reader'))};document.head.appendChild(sc)})
       .then(function(){return window.Tesseract.createWorker('eng',1,{workerPath:OCR+'tesseract.js@5.1.1/dist/worker.min.js',corePath:OCR+'tesseract.js-core@5.1.1',langPath:OCR+'@tesseract.js-data/eng@1.0.0/4.0.0_best_int',gzip:true})});
     ow.catch(function(){ow=null});return ow}
-  function ocrPage(page){var v=page.getViewport({scale:1}),k=1700/v.width,vp=page.getViewport({scale:k}),c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
-    return Promise.all([ocrWorker(),page.render({canvasContext:x,viewport:vp}).promise]).then(function(r){return r[0].recognize(c)}).then(function(r){c.width=c.height=1;return {data:r.data,k:k,h:v.height}})}
+  function ocrPage(page){var v=page.getViewport({scale:1}),k=1700/v.width,vp=page.getViewport({scale:k});
+    function draw(){var c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);return page.render({canvasContext:x,viewport:vp}).promise.then(function(){return c})}
+    function run(box){return Promise.all([ocrWorker(),draw()]).then(function(r){var c=r[1],done=function(){c.width=c.height=1};return (box?r[0].recognize(c,{rectangle:box}):r[0].recognize(c)).then(function(q){done();return q.data},function(e){done();throw e})})}
+    return run().then(function(d){return {data:d,k:k,h:v.height,again:run}})}
+  /* A scan can lose the first letter of a street name where it touches the form box ("17 arberry Place"). That one word is read again on its own. If the page still does not show the letter, the address is flagged, not guessed. */
+  var PART=/^(des|del|van|von|the|den|der|ter|ten)$/;
+  function clipWords(r,C){if(!r||!r.again||!r.data)return;var H=Math.round(r.h*r.k);(r.data.lines||[]).forEach(function(l){(l.words||[]).forEach(function(w){var t=String(w.text||'');if(w.bbox&&/^[a-z][A-Za-z'.-]{2,}$/.test(t))C.push({t:t,b:w.bbox,H:H,again:r.again})})})}
+  function unclip(o,C){var m=/^(\d+[A-Za-z]?\s+)([a-z][A-Za-z'.-]{2,})(?=\s|$)/.exec(o.addr||'');if(!m||PART.test(m[2]))return Promise.resolve(o);
+    var core=function(t){return String(t||'').replace(/^[^A-Za-z]+|[^A-Za-z]+$/g,'')},w=m[2],wc=core(w),c=C.filter(function(x){return x.t===w})[0],miss=function(){o.flag=o.flag.replace('From scan','From scan \u00b7 Check address');return o};
+    if(!c)return Promise.resolve(miss());
+    var b=c.b,h=Math.max(8,b.y1-b.y0),pad=Math.round(h*1.6),py=Math.round(h*0.4),left=Math.max(0,b.x0-pad),top=Math.max(0,b.y0-py);
+    return c.again({left:left,top:top,width:Math.min(1700-left,(b.x1-left)+Math.round(h*0.5)),height:Math.min(c.H-top,h+2*py)}).then(function(d){var hit='';
+      ((d&&d.words)||[]).forEach(function(x){var t=core(x.text);if(!hit&&t.length===wc.length+1&&/^[A-HJKM-Z]/.test(t)&&t.slice(1)===wc&&(x.confidence==null||x.confidence>=70))hit=t});
+      if(!hit)return miss();o.addr=o.addr.replace(wc,hit);return o},function(){return miss()})}
   /* Words close together become one cell, so labels and values keep their columns. */
   function ocrLines(o){var L=[];(o.data.lines||[]).forEach(function(l){var k=[],cur=null,y=o.h-((l.bbox.y0+l.bbox.y1)/2)/o.k;l.words.forEach(function(w){var t=String(w.text||'').trim();if(!t||!/[A-Za-z0-9$]/.test(t))return;var x0=w.bbox.x0/o.k,x1=w.bbox.x1/o.k;
       var cf=w.confidence==null?100:w.confidence;if(cur&&x0-cur.e<9){cur.s+=' '+t;cur.e=x1;if(cf<cur.c)cur.c=cf;cur.w.push([t,cf])}else{cur={x:x0,y:y,s:t,e:x1,c:cf,w:[[t,cf]]};k.push(cur)}});if(k.length)L.push({y:y,k:k,t:k.map(function(t){return t.s}).join(' ')})});
@@ -558,10 +570,10 @@ window.SBlease=(function(){
     o.flag=['From scan'].concat(fl,o.flag||[]).filter(Boolean).join(' \u00b7 ');o.scan=true;
     o.note=(!o.addr&&!o.rent&&!o.start)?'Scan not clear. Type it in.':(!o.addr||!o.rent||!o.start)?'Scan not clear. Fill the blanks.':'';return o}
   function rentWords(tx,n){var i=tx.search(/RENT\s*:\s*The/i);if(i<0)return false;var seg=tx.slice(i,i+420).replace(/payable in advance[\s\S]*$/i,'').replace(/^[\s\S]*?sum of/i,'').replace(/\b\d{1,2}\s*\/\s*100\b/g,' '),w=w2n(seg.replace(/\d[\d,.]*/g,' '));return w===Math.round(n)}
-  function scan(doc,n,list){var L=[],i=0,c=0,o=null;function step(){if(list?c>=list.length:i>=n)return Promise.resolve(o);i=list?list[c]:i+1;c++;if(api.say)api.say('Reading scan, page '+i);
-      return doc.getPage(i).then(function(p){return (window.SBocr||ocrPage)(p,i)}).then(function(r){L=L.concat(ocrLines(r));o=parseAll(L,null,[]);var tx=L.map(function(l){return l.t}).join(' ');
+  function scan(doc,n,list){var L=[],i=0,c=0,o=null,C=[];function step(){if(list?c>=list.length:i>=n)return Promise.resolve(o);i=list?list[c]:i+1;c++;if(api.say)api.say('Reading scan, page '+i);
+      return doc.getPage(i).then(function(p){return (window.SBocr||ocrPage)(p,i)}).then(function(r){clipWords(r,C);L=L.concat(ocrLines(r));o=parseAll(L,null,[]);var tx=L.map(function(l){return l.t}).join(' ');
         var tot=/Total Rent \(Lawful Rent\)/i.test(tx);if((o.std&&o.start&&o.rent&&tot)||o.f400||(!o.std&&!o.f400&&o.addr&&o.rent&&o.start&&o.end)||(c>=2&&!/tenan|lease|rent/i.test(tx))||/Agreement of Purchase and Sale|Representation Agreement/i.test(tx))return o;return step()})}
-    return step().then(function(o){return o?strict(o,L):o})}
+    return step().then(function(o){return o?strict(o,L):o}).then(function(o){return o?unclip(o,C):o})}
   function read(buf,name){return load().then(function(pdfjs){return pdfjs.getDocument({data:buf,enableXfa:true}).promise}).then(function(doc){
     var n=Math.min(doc.numPages,5),ps=[],xs=[],i,more=[];for(i=n+1;i<=Math.min(doc.numPages,8);i++)more.push(doc.getPage(i).then(pageLines));for(i=1;i<=n;i++){ps.push(doc.getPage(i).then(pageLines));xs.push(doc.getPage(i).then(function(p){return p.getXfa?p.getXfa():null}).catch(function(){return null}))}
     return Promise.all([Promise.all(ps),doc.getFieldObjects?doc.getFieldObjects().catch(function(){return null}):null,Promise.all(xs),Promise.all(more).catch(function(){return []})]).then(function(r){
@@ -570,7 +582,7 @@ window.SBlease=(function(){
       var pic=[];r[0].concat(r[3]).forEach(function(pl,ix){if(printed(pl)<80)pic.push(ix+1)});
       if(printed([].concat.apply([],r[0].slice(0,3)))>=450){if(!pic.length)return o;return scan(doc,0,pic.slice(0,4)).then(function(q){return q&&(q.addr||q.rent||q.start)?q:o},function(){return o})}
       return scan(doc,n).then(function(q){return q||o},function(){if(!o.note)return o;o.note='Scan not read. Type it in.';return o})})})}
-  var api={read:read,photos:photos,_photoLines:photoLines,_fromPages:fromPages,_dates:dates,lib:load,_w2n:w2n,_addr400:addr400,say:null};return api})();
+  var api={read:read,photos:photos,_photoLines:photoLines,_fromPages:fromPages,_dates:dates,lib:load,_w2n:w2n,_addr400:addr400,_ocrPage:ocrPage,say:null};return api})();
 </script>
 
 <script id="logic">
@@ -2006,7 +2018,7 @@ window.SBPAY={agent:'https://buy.stripe.com/test_fZufZhdJZ6AH3Wg7OSgw000',landlo
 })();
 </script>
 <script>/* Phones can hold an old page: check for a newer build and offer it. */
-(function(){var B='Dec 28, 1:41 PM',last=0,bar=null;
+(function(){var B='Dec 28, 2:09 PM',last=0,bar=null;
   function show(){if(bar)return;bar=document.createElement('div');bar.setAttribute('role','status');bar.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--ink,#111);color:var(--bg,#fff);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));display:flex;gap:12px;align-items:center;justify-content:center;font-size:15px';
     var t=document.createElement('span');t.textContent='New version';var b=document.createElement('button');b.type='button';b.className='btn';b.textContent='Refresh';b.onclick=function(){location.replace(location.pathname+'?v='+Date.now())};var l=document.createElement('button');l.type='button';l.className='btn';l.textContent='Later';l.onclick=function(){bar.remove();bar=null;last=Date.now()+540000};bar.appendChild(t);bar.appendChild(b);bar.appendChild(l);document.body.appendChild(bar)}
   function check(){if(Date.now()-last<60000)return;last=Date.now();try{fetch(location.pathname+'?b='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){var m=/var B='([^']+)',last=0/.exec(t);if(m&&m[1]!==B)show()},function(){})}catch(e){}}
