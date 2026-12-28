@@ -729,6 +729,7 @@ var VHT={2026:'2027-04-30'};/* the City sets the date each year; add the next on
 function vhtDue(){var y=vhtYear();return y!=null&&VHT[y]?parse(VHT[y]):null}
 function vhtUnits(){return units.filter(function(u){return !u.closed&&u.side!=='tenant'})}
 function vhtOn(){var y=vhtYear();return prefs.vht===true&&y!=null&&!(prefs.vhtDone&&prefs.vhtDone[y])&&vhtUnits().length>0}
+function vhtIsDone(){var y=vhtYear();return y!=null&&!!(prefs.vhtDone&&prefs.vhtDone[y])}
 function vhtSet(a){var y=vhtYear();if(a==='yes')prefs.vht=true;else if(a==='no')prefs.vht=false;else if(a==='done'&&y!=null){prefs.vhtDone=prefs.vhtDone||{};prefs.vhtDone[y]=true}else if(a==='undo'&&y!=null&&prefs.vhtDone)delete prefs.vhtDone[y]}
 /* Own use (RTA ss. 48, 48.1): move-out dates when the owner is moving in. A scheduling aid; the notice itself is the Board's N12. */
 var OWN120=D(2026,8,21),ownGiven={},ownErr={id:0,t:''},subOpen={};
@@ -800,7 +801,7 @@ function recHtml(u){var n=recNotes(u),h=recHist(u),row=function(a,b){return '<di
   return '<div id="rec-box"><div class="btns"><button class="btn pri" data-act="recsend">Send</button><button class="btn" data-act="reccopy">Copy</button><button class="btn" data-act="recprint">Print</button><button class="btn" data-act="rec">Close</button></div><p class="small muted" id="rec-note" aria-live="polite" style="margin:6px 0 0"></p>'
     +'<div id="rec-body" style="margin-top:10px"><h3 style="margin:0 0 2px">File record</h3><p class="small muted" style="margin:0 0 10px">'+esc(u.addr)+' \u00b7 '+fmt(TODAY).slice(4)+'</p><div class="timeline">'+recPairs(u).map(function(p){return row(p[0],p[1])}).join('')+'</div><p class="label" style="margin:14px 0 6px">Notices served</p>'+li(n)+'<p class="label" style="margin:14px 0 6px">History</p>'+li(h)+'<p class="small muted" style="margin:14px 0 0">From ServeBy. A record of what was entered. Not legal advice.</p></div></div>'}
 function boardHtml(u){if(u.side==='tenant')return '';var bd=u.board||{},late=bd.hearing&&parse(bd.hearing)<TODAY;
-  var body=(bd.hearing?'<div class="note'+(late?' warn':'')+'"><b>Hearing '+fmt(parse(bd.hearing)).slice(4)+'</b>'+(bd.no?' <span class="small muted">'+esc(bd.no)+'</span>':'')+'<div class="btns" style="margin-top:8px"><button class="btn" data-act="bddone">Done</button></div></div>':'')
+  var body=(bd.hearing?'<div class="note'+(late?' warn':'')+'"><b>Hearing '+fmt(parse(bd.hearing)).slice(4)+'</b>'+(bd.no?' <span class="small muted">'+esc(bd.no)+'</span>':'')+'<div class="btns" style="margin-top:8px"><button class="btn" data-act="bddone">Clear</button></div></div>':'')
     +'<div><form class="grid"><label>Hearing date<input type="date" id="bd-date" value="'+esc(bd.hearing||'')+'"></label><label>File number<input id="bd-no" maxlength="40" autocomplete="off" value="'+esc(bd.no||'')+'"></label></form><div class="btns" style="margin-top:8px"><button class="btn pri" data-act="bdsave">Save</button><button class="btn" data-act="rec">File record</button></div><p class="small" id="bd-err" role="alert" style="color:var(--danger);margin-top:6px">'+(bdErr.id===u.id?esc(bdErr.t):'')+'</p></div>'
     +(recOpen===u.id?recHtml(u):'')
     +'<div><div class="btns"><a class="btn" href="'+HELP.forms+'" target="_blank" rel="noopener">Forms</a><a class="btn" href="'+HELP.portal+'" target="_blank" rel="noopener">Portal</a><a class="btn" href="'+HELP.times+'" target="_blank" rel="noopener">Wait times</a><a class="btn" href="'+HELP.lsrs+'" target="_blank" rel="noopener">Paralegal</a></div><p class="small muted" style="margin-top:6px">ServeBy does not file or represent.</p></div>';
@@ -1036,7 +1037,7 @@ $('detail').addEventListener('click',function(e){var b=e.target.closest('[data-a
   else if(a==='ownout'){if(ownOwed(u.own))msg='One month is still owed. Mark it paid first.';else{u.closed=true;if(isCondo(u)){u.corpAsk='end';u.corpBy=iso(addDays(TODAY,10))}hist(u,'Tenant moved out (own use). File closed')}}
   else if(a==='mktsave'){var mv=round2(+$('mk-rent').value||0);if(mv>0){if(mv!==u.market){u.market=mv;u.marketOn=iso(TODAY);hist(u,'Market rent noted: '+money(mv))}}else if(u.market){delete u.market;delete u.marketOn;hist(u,'Market rent cleared')}}
   else if(a==='bdsave'){var bh=$('bd-date').value,bn=$('bd-no').value.trim().slice(0,40);if(!bh)bdErr={id:u.id,t:'Add the hearing date.'};else{bdErr={id:0,t:''};if(!u.board||u.board.hearing!==bh||(u.board.no||'')!==bn){u.board={hearing:bh,no:bn};hist(u,'Board hearing: '+fmt(parse(bh)).slice(4)+(bn?', file '+bn:''))}}}
-  else if(a==='bddone'){delete u.board;bdErr={id:0,t:''};hist(u,'Board hearing done')}
+  else if(a==='bddone'){delete u.board;bdErr={id:0,t:''};hist(u,'Board hearing cleared')}
   else if(a==='say'){msg='Still open. Attach the served copy to close it.'}
   else if(a==='file'){$('fileForm').hidden=false;return}
   else if(a==='save'){var c=cycle(u,TODAY),m=$('f-method').value,sd=$('f-date').value?parse($('f-date').value):TODAY,dd=m==='Mail'?addDays(sd,5):sd;
@@ -1261,7 +1262,7 @@ $('repBox').addEventListener('click',function(e){var id=e.target.id,say=function
   if(id==='rep-send'){tx=repText(repOwner);var sub='Rent report'+(repOwner?', '+repOwner:'');
     if(navigator.share){navigator.share({title:sub,text:tx}).then(function(){say('')},function(er){if(!er||er.name!=='AbortError')location.href='mailto:?subject='+encodeURIComponent(sub)+'&body='+encodeURIComponent(tx)});return}
     location.href='mailto:?subject='+encodeURIComponent(sub)+'&body='+encodeURIComponent(tx)}});
-window.SB={VHT:VHT,closedDue:closedDue,recText:recText,rentNext:rentNext,ownDates:ownDates,ownOwed:ownOwed,ownCheck:ownCheck,rentDay:rentDay,perEndOnAfter:perEndOnAfter,isPerEnd:isPerEnd,prefs:prefs,isCondo:isCondo,corpNeed:corpNeed,corpDone:corpDone,vhtYear:vhtYear,vhtDue:vhtDue,vhtUnits:vhtUnits,vhtOn:vhtOn,vhtSet:vhtSet,VHTURL:VHTURL,mailList:mailList,stillQ:stillQ,stillHtml:function(u){return stillBtns(u,stillNew===u.id,stillErr,stillV)},stillDo:function(id,a,box){var u=units.filter(function(x){return x.id===id})[0],m=stillAct(u,a,box);renderRadar();return m},undoOne:function(id){var u=units.filter(function(x){return x.id===id})[0];if(u)undoOne(u);renderRadar()},sameAddr:sameAddr,repText:repText,repRows:repRows,stillAsk:stillAsk,hi:hi,canText:CANTEXT,cur:function(){return sel},units:units,view:view,TODAY:TODAY,esc:esc,money:money,fom:fom,open:function(id){sel=id;msg='';renderRadar()},bump:function(){nextId=Math.max.apply(null,units.map(function(u){return u.id}).concat([0]))+1;undoLL={}}};
+window.SB={vhtIsDone:vhtIsDone,VHT:VHT,closedDue:closedDue,recText:recText,rentNext:rentNext,ownDates:ownDates,ownOwed:ownOwed,ownCheck:ownCheck,rentDay:rentDay,perEndOnAfter:perEndOnAfter,isPerEnd:isPerEnd,prefs:prefs,isCondo:isCondo,corpNeed:corpNeed,corpDone:corpDone,vhtYear:vhtYear,vhtDue:vhtDue,vhtUnits:vhtUnits,vhtOn:vhtOn,vhtSet:vhtSet,VHTURL:VHTURL,mailList:mailList,stillQ:stillQ,stillHtml:function(u){return stillBtns(u,stillNew===u.id,stillErr,stillV)},stillDo:function(id,a,box){var u=units.filter(function(x){return x.id===id})[0],m=stillAct(u,a,box);renderRadar();return m},undoOne:function(id){var u=units.filter(function(x){return x.id===id})[0];if(u)undoOne(u);renderRadar()},sameAddr:sameAddr,repText:repText,repRows:repRows,stillAsk:stillAsk,hi:hi,canText:CANTEXT,cur:function(){return sel},units:units,view:view,TODAY:TODAY,esc:esc,money:money,fom:fom,open:function(id){sel=id;msg='';renderRadar()},bump:function(){nextId=Math.max.apply(null,units.map(function(u){return u.id}).concat([0]))+1;undoLL={}}};
 syncDeal();renderRadar();buildDeal();
 })();
 </script>
@@ -1580,23 +1581,24 @@ function renderOffice(){var by={};fileNexts().forEach(function(x){var a=by[x.age
   var proof={};S.units.forEach(function(u){if(u.stage==='DRAFTED'&&!u.proof)proof[u.agent]=(proof[u.agent]||0)+1});files.forEach(function(f){if(f.deal&&!f.deal.depositProof)proof[f.agent]=(proof[f.agent]||0)+1;if(f.kind==='seller'&&!f.consent.given)proof[f.agent]=(proof[f.agent]||0)+1});
   $('officeTbl').innerHTML='<thead><tr><th>Agent</th><th class="n">Files</th><th class="n">Need action now</th><th class="n">This week</th><th class="n">Proof or consent missing</th></tr></thead><tbody>'+Object.keys(by).sort().map(function(k){var a=by[k];return '<tr><td>'+esc(k)+'</td><td class="n">'+a.f+'</td><td class="n">'+(a.now?'<span class="chip red">'+a.now+'</span>':'0')+'</td><td class="n">'+(a.week?'<span class="chip warn">'+a.week+'</span>':'0')+'</td><td class="n">'+(proof[k]||0)+'</td></tr>'}).join('')+'</tbody>'}
 /* Toronto vacant home tax: one card on Today while the declaration window is open. */
-var vhtNote=false;
+var vhtNote=false,vhtJust=false;/* vhtJust: marked in this visit, so the card stays with an Undo */
 function vhtText(){var y=S.vhtYear(),dd=S.vhtDue(),due=dd?fmt(dd).slice(4):'';return {s:'Toronto vacant home tax'+(due?': declare by '+due:''),b:'Hi,\n\nA reminder that every Toronto property owner has to declare the '+y+' occupancy status of each unit '+(due?'by '+due:'by the City deadline')+', even when the unit is rented.\n\nA unit rented for six months or more of the year is not taxed, but it still has to be declared. With no declaration, the City treats the unit as vacant and sends a tax bill.\n\nIt takes a few minutes online: '+S.VHTURL+'\n\nThanks,\n'}}
-function renderVht(){var b=$('vht'),sb=$('vhtBtn');if(sb)sb.textContent='Vacant home tax: '+(S.prefs.vht===true?'on':'off');if(!b)return;var ll=(window.SBROLE==='landlord');
+function renderVht(){var b=$('vht'),sb=$('vhtBtn');if(sb)sb.textContent='Vacant home tax: '+(S.prefs.vht===true?(S.vhtIsDone()?'done':'on'):'off');if(!b)return;var ll=(window.SBROLE==='landlord');
   if(!S.vhtUnits().length){b.hidden=true;return}
   if(S.prefs.vht==null){b.hidden=false;b.className='note';b.innerHTML='<b>Units in Toronto?</b> <span class="small muted">Adds vacant home tax date</span><div class="btns" style="margin-top:8px"><button type="button" class="btn pri" data-vht="yes">Yes</button><button type="button" class="btn" data-vht="no">No</button></div>';return}
+  if(vhtJust&&S.prefs.vht===true&&S.vhtIsDone()){b.hidden=false;b.className='note';b.innerHTML='<b>Vacant home tax</b> <span class="small muted">Marked for '+S.vhtYear()+'. Reminder off.</span><div class="btns" style="margin-top:8px"><button type="button" class="btn" data-vht="undo">Undo</button></div>';return}
   if(!S.vhtOn()){b.hidden=true;return}
   var due=S.vhtDue(),late=!!due&&due<T,m=vhtNote?vhtText():null;
   b.hidden=false;b.className='note'+(late?' red':due&&daysBetween(T,due)<=30?' warn':'');
-  b.innerHTML='<b>Vacant home tax</b> <span class="small muted">'+(ll?'Declare each unit':'Owners declare')+(due?(late?'. Was due ':' by ')+fmt(due).slice(4):'. Date on the City page')+'</span><div class="btns" style="margin-top:8px">'+(ll?'<a class="btn pri" href="'+S.VHTURL+'" target="_blank" rel="noopener">Declare</a>':'<button type="button" class="btn pri" data-vht="note" aria-expanded="'+vhtNote+'">Note</button>')+'<button type="button" class="btn" data-vht="done">Done</button></div>'
+  b.innerHTML='<b>Vacant home tax</b> <span class="small muted">'+(ll?'Declare each unit':'Owners declare')+(due?(late?'. Was due ':' by ')+fmt(due).slice(4):'. Date on the City page')+'</span><div class="btns" style="margin-top:8px">'+(ll?'<a class="btn pri" href="'+S.VHTURL+'" target="_blank" rel="noopener">Declare</a>':'<button type="button" class="btn pri" data-vht="note" aria-expanded="'+vhtNote+'">Note</button>')+'<button type="button" class="btn" data-vht="done">'+(ll?'Declared':'Told')+'</button></div>'
     +(m?'<textarea id="vht-body" rows="9" aria-label="Note to owners" style="margin-top:8px">'+esc(m.b)+'</textarea><div class="btns" style="margin-top:8px"><button type="button" class="btn" data-vht="mail">Email</button><button type="button" class="btn" data-vht="copy">Copy</button></div><p class="small muted" id="vht-say" aria-live="polite"></p>':'')}
 (function(){var vb=$('vht'),sb=$('vhtBtn');
   if(vb)vb.addEventListener('click',function(e){var b=e.target.closest('[data-vht]');if(!b)return;var a=b.dataset.vht,tx=$('vht-body'),nt=$('vht-say');
     if(a==='note'){vhtNote=!vhtNote;renderVht();return}
     if(a==='copy'){var sel0=function(){tx.focus();tx.select()};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(tx.value).then(function(){nt.textContent='Copied'},sel0);else sel0();return}
     if(a==='mail'){location.href='mailto:?subject='+encodeURIComponent(vhtText().s)+'&body='+encodeURIComponent(tx.value);return}
-    S.vhtSet(a);vhtNote=false;refresh()});
-  if(sb)sb.addEventListener('click',function(){if(S.prefs.vht===true)S.vhtSet('no');else{S.vhtSet('yes');S.vhtSet('undo')}refresh()})})();
+    vhtJust=(a==='done');S.vhtSet(a);vhtNote=false;refresh()});
+  if(sb)sb.addEventListener('click',function(){vhtJust=false;if(S.prefs.vht===true&&S.vhtIsDone())S.vhtSet('undo');else if(S.prefs.vht===true)S.vhtSet('no');else{S.vhtSet('yes');S.vhtSet('undo')}refresh()})})();
 function refresh(){renderVht();renderToday();renderNotes();renderOffice();manageAll(false)}
 window.SBrefresh=refresh;
 
@@ -1802,7 +1804,7 @@ window.SBics=function(){var L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//ServeB
   try{var bl=new Blob([c.text],{type:'text/calendar'}),u=URL.createObjectURL(bl),a=document.createElement('a');a.href=u;a.download='serveby-dates.ics';document.body.appendChild(a);a.click();document.body.removeChild(a);cb.textContent=c.n+(c.n===1?' date':' dates')+' saved';setTimeout(function(){cb.textContent='Add to calendar'},2500)}catch(er){cb.textContent='Not available here'}})})();
 showKind('radar',false);refresh();
 window.SBgo=function(k,id,a,arg){var t=$('t-files'),ok=false;id=+id;
-  if(k==='a'){if(a==='vht'&&S.vhtOn()&&String(S.vhtYear())===String(arg))S.vhtSet('done');refresh();var tt=$('t-today');if(tt&&tt.click)tt.click();return true}
+  if(k==='a'){if(a==='vht'&&S.vhtOn()&&String(S.vhtYear())===String(arg)){S.vhtSet('done');vhtJust=true}refresh();var tt=$('t-today');if(tt&&tt.click)tt.click();return true}
   if(k==='u'){var uu=S.units.filter(function(x){return x.id===id})[0];if(uu){if(a==='corp'&&S.corpNeed(uu))S.corpDone(uu);S.open(id);showKind('radar',false);ok=true}}
   else if(!(window.SBROLE==='landlord')){var f=files.filter(function(x){return x.id===id&&x.kind===k})[0],R={seller:renderSeller,buyer:renderBuyer,renter:renderRenter,investor:renderInvestor}[k],A={seller:actSeller,buyer:actBuyer,renter:actRenter,investor:actInvestor}[k];
     if(f&&R){sel[k]=id;msg[k]='';ok=true;
@@ -2004,7 +2006,7 @@ window.SBPAY={agent:'https://buy.stripe.com/test_fZufZhdJZ6AH3Wg7OSgw000',landlo
 })();
 </script>
 <script>/* Phones can hold an old page: check for a newer build and offer it. */
-(function(){var B='Dec 28, 11:35 AM',last=0,bar=null;
+(function(){var B='Dec 28, 1:41 PM',last=0,bar=null;
   function show(){if(bar)return;bar=document.createElement('div');bar.setAttribute('role','status');bar.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--ink,#111);color:var(--bg,#fff);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));display:flex;gap:12px;align-items:center;justify-content:center;font-size:15px';
     var t=document.createElement('span');t.textContent='New version';var b=document.createElement('button');b.type='button';b.className='btn';b.textContent='Refresh';b.onclick=function(){location.replace(location.pathname+'?v='+Date.now())};var l=document.createElement('button');l.type='button';l.className='btn';l.textContent='Later';l.onclick=function(){bar.remove();bar=null;last=Date.now()+540000};bar.appendChild(t);bar.appendChild(b);bar.appendChild(l);document.body.appendChild(bar)}
   function check(){if(Date.now()-last<60000)return;last=Date.now();try{fetch(location.pathname+'?b='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){var m=/var B='([^']+)',last=0/.exec(t);if(m&&m[1]!==B)show()},function(){})}catch(e){}}
