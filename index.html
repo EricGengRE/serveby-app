@@ -85,7 +85,7 @@ a.btn{text-decoration:none;display:inline-block}
 .qrow{border-bottom:1px solid var(--line)}.qrow:last-child{border-bottom:0}.qrow .row{border-bottom:0;padding-bottom:6px}.qrow .qa{padding:0 16px 12px}.qa .grid{margin-top:10px}.qa .err{color:var(--danger);font-size:.85rem;margin-top:6px}.qundo{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:12px 16px 0}
 @media (max-width:560px){.qrow .qa{padding:0 12px 12px}.qundo{margin:12px 12px 0}}
 .note{padding:10px 12px;border-radius:8px;background:var(--sunk);font-size:.88rem}
-.rules{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px} .ledr{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)} .ledr:first-child{border-top:0;padding-top:0} .ledy{font-size:.76rem;font-weight:600;letter-spacing:.05em;color:var(--muted);padding:10px 0 0} .ledy:first-child{padding-top:0} .ledy+.ledr{border-top:0} .ledr .d{font-weight:600;font-size:.9rem;font-variant-numeric:tabular-nums} .ledr .s{color:var(--muted);font-size:.88rem} .ledr.ow .s{color:var(--danger);font-weight:600} .ledr .btns{margin-left:auto;flex-wrap:nowrap;gap:6px} .ledr .btn{padding:6px 8px;font-size:.82rem} .ledr .btn.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)} .ledf{padding:0 0 10px} .grid.two{grid-template-columns:1fr 1fr} .grid.two .wide{grid-column:1/-1} #n4fill{margin-top:4px} #n4fill form+form{margin-top:12px} #n4fill .btns{margin-top:12px} #n4fill>p{margin-top:8px} .ledd{display:flex;flex-direction:column;gap:6px} .ledd div{display:flex;justify-content:space-between;align-items:baseline;gap:12px} .ledd b{font-weight:600;white-space:nowrap} .ledd p{margin:2px 0 0}
+.rules{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px} .ledr{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)} .ledr:first-child{border-top:0;padding-top:0} .ledy{font-size:.76rem;font-weight:600;letter-spacing:.05em;color:var(--muted);padding:10px 0 0} .ledy:first-child{padding-top:0} .ledy+.ledr{border-top:0} .ledr .d{font-weight:600;font-size:.9rem;font-variant-numeric:tabular-nums} .ledr .s{color:var(--muted);font-size:.88rem} .ledr.ow .s{color:var(--danger);font-weight:600} .ledr .btns{margin-left:auto;flex-wrap:nowrap;gap:6px} .ledr .btn{padding:6px 8px;font-size:.82rem} .ledr .btn.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)} .ledf{padding:0 0 10px} .grid.two{grid-template-columns:1fr 1fr} .grid.two .wide{grid-column:1/-1} #n4fill{margin-top:4px} #n4fill form+form{margin-top:12px} #n4fill .btns{margin-top:12px} #n4fill>p{margin-top:8px} #slfill{margin-top:4px} #slfill .btns{margin-top:12px} #slfill>p{margin-top:8px} #slfill details.inr:first-child{margin-top:0!important} form.grid label.slc{flex-direction:row;align-items:center;gap:8px;font-weight:400;font-size:.9rem;color:var(--ink)} form.grid label.slc input{width:18px;height:18px;padding:0;flex:none} .grid.two .c1{grid-column:1} .sls{font-weight:400;font-size:.84rem;margin-left:8px} #sl-total{margin:0} .ledd{display:flex;flex-direction:column;gap:6px} .ledd div{display:flex;justify-content:space-between;align-items:baseline;gap:12px} .ledd b{font-weight:600;white-space:nowrap} .ledd p{margin:2px 0 0}
 .note.red{background:var(--danger-soft);color:var(--danger)} .note.ok{background:var(--ok-soft);color:var(--ok)} .note.warn{background:var(--warn-soft);color:var(--warn)}
 form.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 form.grid label{display:flex;flex-direction:column;gap:4px;font-size:.8rem;font-weight:600;color:var(--muted);min-width:0}
@@ -920,8 +920,8 @@ function renderDetail(){
   h+='<div><span class="label">Notice status</span><div class="gate" style="margin-top:6px">'+stages.map(function(s,i){return '<span class="step '+(i<si||(s==='SERVED'&&u.proof)?'done':i===si?'on':'')+'">'+s+'</span>'}).join('<span class="muted">›</span>')+'</div></div>';
   h+='<div class="timeline">'+tl.map(function(r){return '<div class="tl'+(r[3]?' hard':'')+(r[0]<TODAY?' past':'')+'"><span class="d">'+fmt(r[0]).slice(4)+'</span><span class="t">'+r[1]+'<small>'+r[2]+'</small></span></div>'}).join('')+'</div>';
   h+=mktHtml(u,c,be);
-  h+=rentHtml(u);h+=ownHtml(u);h+=boardHtml(u);
-  h+=histHtml(u)+'</div></details></div>';if(u.exempt===true)h=h.replace(/\bN1\b/g,'N2');$('detail').innerHTML=h;
+  h+=rentHtml(u);h+=leaseHtml(u);h+=ownHtml(u);h+=boardHtml(u);
+  h+=histHtml(u)+'</div></details></div>';if(u.exempt===true)h=h.replace(/\bN1\b/g,'N2');$('detail').innerHTML=h;slAfter();
 }
 /* Ready-to-send messages. Text only: nothing is sent by the app. */
 var msgOpen=null;
@@ -943,10 +943,16 @@ function pdfOfJpegs(im){var parts=[],off=0,xr=[],n=im.length,i,k,kids=[],
   put('xref\n0 '+(tot+1)+'\n0000000000 65535 f \n');for(k=1;k<=tot;k++)put(row(xr[k]));
   put('trailer\n<< /Size '+(tot+1)+' /Root 1 0 R >>\nstartxref\n'+xo+'\n%%EOF\n');
   var out=new Uint8Array(off),at=0;parts.forEach(function(a){out.set(a,at);at+=a.length});return out}
-function formPrint(doc,pages,ink){var im=[],chain=Promise.resolve();
+/* The government form carries screen buttons (Add, Remove, Save, Print, Clear) that its own print leaves out. Where one sits, the page is drawn
+   again without any form fields and that patch is laid over the button, so the rules under it come back as printed. */
+function coverUp(pg,vp,x,cover,no){var my=(cover||[]).filter(function(c){return c.pi===no-1});if(!my.length)return Promise.resolve();
+  var cv=document.createElement('canvas'),y=cv.getContext('2d'),m=Math.max(1,Math.round(0.4*vp.scale));cv.width=Math.floor(vp.width);cv.height=Math.floor(vp.height);y.fillStyle='#fff';y.fillRect(0,0,cv.width,cv.height);
+  return pg.render({canvasContext:y,viewport:vp,annotationMode:0}).promise.then(function(){my.forEach(function(c){var q=vp.convertToViewportRectangle(c.rect),a=Math.max(0,Math.floor(Math.min(q[0],q[2]))-m),b=Math.max(0,Math.floor(Math.min(q[1],q[3]))-m),
+      w=Math.min(cv.width-a,Math.ceil(Math.abs(q[2]-q[0]))+2*m),h=Math.min(cv.height-b,Math.ceil(Math.abs(q[3]-q[1]))+2*m);if(w>0&&h>0)x.drawImage(cv,a,b,w,h,a,b,w,h)});cv.width=1;cv.height=1})}
+function formPrint(doc,pages,ink,cover){var im=[],chain=Promise.resolve();
   pages.forEach(function(no){chain=chain.then(function(){return doc.getPage(no)}).then(function(pg){var v0=pg.getViewport({scale:1}),vp=pg.getViewport({scale:PRINTSCALE}),cv=document.createElement('canvas'),x=cv.getContext('2d');
       cv.width=Math.floor(vp.width);cv.height=Math.floor(vp.height);x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);
-      return pg.render({canvasContext:x,viewport:vp,annotationMode:3}).promise.then(function(){
+      return pg.render({canvasContext:x,viewport:vp,annotationMode:3}).promise.then(function(){return coverUp(pg,vp,x,cover,no)}).then(function(){
         if(ink&&ink.pi===no-1&&ink.cv){var q=vp.convertToViewportRectangle(ink.rect);x.drawImage(ink.cv,Math.min(q[0],q[2]),Math.min(q[1],q[3]),Math.abs(q[2]-q[0]),Math.abs(q[3]-q[1]))}
         var bin=atob(cv.toDataURL('image/jpeg',0.92).split(',')[1]),a=new Uint8Array(bin.length),i;for(i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);
         im.push({w:cv.width,h:cv.height,pw:Math.round(v0.width*100)/100,ph:Math.round(v0.height*100)/100,data:a});cv.width=1;cv.height=1})})});
@@ -982,7 +988,7 @@ function n1Fill(u,c,say,sg){var v=n1Vals(u,c,sg);say(sg?'Signing':'Filling');
       return formPrint(doc,pl,ink).then(function(by){return {by:by,doc:doc,ink:ink}})})}).then(function(o){var bytes=o.by;n1Doc={id:u.id,kind:'N1',signed:!!sg,bytes:bytes,name:'N1 - '+String(u.addr).replace(/[^A-Za-z0-9 #.,-]/g,'').slice(0,60)+'.pdf'};window.SBn1last={bytes:bytes.length,vals:v};
     return n1Show(o.doc,u,!!sg,o.ink).then(function(){say(sg?(o.ink?'Signed.':'Signed. Typed signature.'):'Check every line before you sign.');return true})},function(er){say(er&&er.message==='none'?'Not available here.':'Could not fill the form. Use the figures above.');return false})}
 /* Shows the filled form on the page. Nothing is downloaded until the user asks. */
-function n1Show(doc,u,signed,ink){var box=$('n1-view'),o4=$('n4-view');if(!box)return Promise.resolve();if(o4){o4.hidden=true;o4.innerHTML=''}box.hidden=false;
+function n1Show(doc,u,signed,ink){var box=$('n1-view'),o4=$('n4-view');if(!box)return Promise.resolve();if(o4){o4.hidden=true;o4.innerHTML=''}slOff();box.hidden=false;
   var st='width:100%;font:inherit;padding:8px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px',ll=(window.SBROLE==='landlord'),ph=u.llPhone||'';
   if(!ph&&ll){var o=units.filter(function(x){return x.llPhone})[0];if(o)ph=o.llPhone}
   var top=signed?'<div class="btns" style="margin:10px 0 4px"><button class="btn pri" data-act="n1send">Send</button><button class="btn" data-act="n1save">Download</button><button class="btn" data-act="n1close">Close</button></div><p class="small muted" id="n1-send-note" aria-live="polite">'+(u.email?'Opens your own mail or messages.':'No email consent recorded. Email will not count as served.')+'</p>'+toRow(u,'cover','n1-to')+'<p id="n1-mail-row" hidden style="margin:6px 0"><a class="btn" id="n1-mail" href="#" style="text-decoration:none;display:inline-block">Email</a></p>'
@@ -1016,10 +1022,10 @@ function signRead(u,tag){var sn=$('n1s-name').value.trim(),sp=$('n1s-phone').val
   if(sw==='R'){var ra=$('n1s-addr').value.trim(),rp=addrParts(ra);if(!rp.st||!rp.city||!rp.pc){sno('Mailing address: street, city, postal code.');return null}
     o.rep={co:$('n1s-co').value.trim(),lso:$('n1s-lso').value.trim(),addr:ra};u.repCo=o.rep.co;u.repLso=o.rep.lso;u.repAddr=ra}
   u.n1Signer=sn;u.llPhone=sp;hist(u,tag+' signed by '+sn);ic=n1InkCanvas();if(ic)o.cv=ic;return o}
-function pagesShow(doc,list,ink,tag){var host=$('n1-pages'),w=Math.max(280,Math.min(host.clientWidth||320,820)),dpr=Math.min(window.devicePixelRatio||1,2),chain=Promise.resolve();
+function pagesShow(doc,list,ink,tag,cover){var host=$('n1-pages'),w=Math.max(280,Math.min(host.clientWidth||320,820)),dpr=Math.min(window.devicePixelRatio||1,2),chain=Promise.resolve();
   list.forEach(function(no,ix){chain=chain.then(function(){return doc.getPage(no)}).then(function(pg){var v0=pg.getViewport({scale:1}),vp=pg.getViewport({scale:w/v0.width*dpr}),cv=document.createElement('canvas');
       cv.width=Math.floor(vp.width);cv.height=Math.floor(vp.height);cv.style.cssText='display:block;width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:8px;margin-bottom:8px';cv.setAttribute('role','img');cv.setAttribute('aria-label','Filled '+tag+', page '+(ix+1));host.appendChild(cv);
-      return pg.render({canvasContext:cv.getContext('2d'),viewport:vp,annotationMode:3}).promise.then(function(){if(ink&&ink.pi===no-1&&ink.cv){var q=vp.convertToViewportRectangle(ink.rect);cv.getContext('2d').drawImage(ink.cv,Math.min(q[0],q[2]),Math.min(q[1],q[3]),Math.abs(q[2]-q[0]),Math.abs(q[3]-q[1]))}})})});
+      return pg.render({canvasContext:cv.getContext('2d'),viewport:vp,annotationMode:3}).promise.then(function(){return coverUp(pg,vp,cv.getContext('2d'),cover,no)}).then(function(){if(ink&&ink.pi===no-1&&ink.cv){var q=vp.convertToViewportRectangle(ink.rect);cv.getContext('2d').drawImage(ink.cv,Math.min(q[0],q[2]),Math.min(q[1],q[3]),Math.abs(q[2]-q[0]),Math.abs(q[3]-q[1]))}})})});
   return chain}
 function inkAt(sigAt,cv){var fr=sigAt.rect,fw=fr[2]-fr[0]-8,fh=fr[3]-fr[1]-4,ar=cv.width/cv.height,hh=fh,ww=hh*ar;if(ww>fw){ww=fw;hh=ww/ar}return {pi:sigAt.pi,rect:[fr[0]+4,fr[1]+2,fr[0]+4+ww,fr[1]+2+hh],cv:cv}}
 /* Address in the pieces the Board's forms ask for. Best effort: the user checks them. */
@@ -1074,10 +1080,198 @@ function n4Fill(u,o,say,sg){var v=n4Vals(u,o,sg);say(sg?'Signing':'Filling');
       if(n<9)throw new Error('form');if(sg&&sg.cv&&sigAt)ink=inkAt(sigAt,sg.cv);
       return formPrint(doc,[2,3,4],ink).then(function(by){return {by:by,doc:doc,ink:ink}})})}).then(function(r){n1Doc={id:u.id,kind:'N4',signed:!!sg,bytes:r.by,name:'N4 - '+String(u.addr).replace(/[^A-Za-z0-9 #.,-]/g,'').slice(0,60)+'.pdf'};window.SBn4last={bytes:r.by.length,vals:v};
     return n4Show(r.doc,u,!!sg,r.ink).then(function(){say(sg?(r.ink?'Signed.':'Signed. Typed signature.'):'Check every line before you sign.');return true})},function(er){say(er&&er.message==='none'?'Not available here.':'Could not fill the form.');return false})}
-function n4Show(doc,u,signed,ink){var box=$('n4-view'),o1=$('n1-view');if(!box)return Promise.resolve();if(o1){o1.hidden=true;o1.innerHTML=''}box.hidden=false;
+function n4Show(doc,u,signed,ink){var box=$('n4-view'),o1=$('n1-view');if(!box)return Promise.resolve();if(o1){o1.hidden=true;o1.innerHTML=''}slOff();box.hidden=false;
   var ll=(window.SBROLE==='landlord'),ph=u.llPhone||'';if(!ph&&ll){var o=units.filter(function(x){return x.llPhone})[0];if(o)ph=o.llPhone}
   box.innerHTML='<div class="btns" style="margin:10px 0 '+(signed?'4':'8')+'px"><button class="btn'+(signed?' pri':'')+'" data-act="n1save">Download</button><button class="btn" data-act="n4close">Close</button></div>'+(signed?'<p class="small muted" id="n4-serve">You serve it. One copy per tenant.</p>':'')+'<div id="n1-pages"></div>'+(signed?'':signHtml(u,'n4sign',ph));n1Pad();
   return pagesShow(doc,[2,3,4],ink,'N4')}
+/* Standard Lease (Ontario form 2229E): the government's own form, filled on the user's device from the unit file and the user's answers.
+   A print of all 14 pages is handed over. The user checks it and both sides sign. Nothing is sent. Listed accounts only. */
+var SLSRC='2229E.pdf',slDraft=null,slFor=null,slRole=null,slCv=null,
+  SLKEYS=['ll','ll2','un','no','st','city','pc','park','condo','nun','nno','nst','npo','ncity','nprov','npc','em','lm','tm','emg','emgt','start','term','end','termt','day','per','pert','base','pk','payto','how','pamt','pdue','pfrom','pto','nsf','gas','ac','stor','laun','launp','gp','gpp','oth','svct','el','ht','wa','utt','dep','depa','key','keya','keyt','disc','disct','smoke','smoket','ins','add'];
+function slOff(){var v=$('sl-view');if(v){v.hidden=true;v.innerHTML=''}}
+function slOrd(n){return n===1?'first':n===2?'second':n===3?'third':n+(n%100>10&&n%100<14?'th':n%10===1?'st':n%10===2?'nd':n%10===3?'rd':'th')}
+function slDayNo(t){t=String(t||'').trim().toLowerCase();var m=t.match(/^(\d{1,2})(st|nd|rd|th)?$/),w={first:1,second:2,third:3,fourth:4,fifth:5};return m?+m[1]:(w[t]||0)}
+function slNum(x){var t=String(x==null?'':x).replace(/[$,\s]/g,'');if(t==='')return 0;return /^\d+(\.\d{1,2})?$/.test(t)?+t:NaN}
+function slIsD(x){return /^\d{4}-\d\d-\d\d$/.test(String(x||''))}
+function slYmd(x){return String(x||'').replace(/-/g,'/')}
+function slTen(s){return String(s||'').split(/\s*(?:,|;|&|\band\b|\n)\s*/i).map(function(x){return x.trim()}).filter(function(x){return x&&!/^(you|tenant)$/i.test(x)}).slice(0,4).map(function(x){var p=nameParts(x);return p[1]?{l:p[1],f:p[0]}:{l:p[0],f:''}})}
+/* Habits of the same landlord carry over from the last lease filled on this account. Facts about the unit never do. */
+function slLast(u){var o=units.filter(function(x){return x.id!==u.id&&x.sl&&x.sl.on}).sort(function(a,b){return a.sl.on<b.sl.on?1:a.sl.on>b.sl.on?-1:b.id-a.id})[0];return o?o.sl:{}}
+function slInit(u){var a=n4A(u),w=n1Who(u),L=slLast(u),na=addrParts(w.addr),rent=u.rent?String(u.rent):'',d;
+  d={id:u.id,ll:w.name||'',ll2:'',t:slTen(u.tenant),un:a.un||'',no:a.no||'',st:a.st||'',city:a.city||'',pc:a.pc||'',park:'',condo:isCondo(u)?'y':'n',
+    nun:na.un||'',nno:na.no||'',nst:na.st||'',npo:'',ncity:na.city||'',nprov:(!na.prov||na.prov==='ON')?'Ontario':na.prov,npc:na.pc||'',
+    em:u.email?'y':'n',lm:L.lm||'',tm:u.tmail||'',emg:(u.llPhone||L.emgt)?'y':'n',emgt:u.llPhone||L.emgt||'',
+    start:u.leaseStart||'',term:(u.mtm||!u.termEnd)?'m':'f',end:u.termEnd||'',termt:'',day:slOrd(rentDay(u)),per:'m',pert:'',
+    base:rent,pk:'',o:[['',''],['',''],['','']],payto:w.name||'',how:L.how||'',pamt:'',pdue:'',pfrom:'',pto:'',nsf:L.nsf||'',
+    gas:false,ac:false,stor:false,laun:false,launp:'n',gp:false,gpp:'n',oth:'',svct:'',el:'',ht:'',wa:'',utt:'',
+    dep:L.dep||'y',depa:rent,key:L.key||'n',keya:L.keya||'',keyt:L.keyt||'',disc:'n',disct:'',smoke:L.smoke||'n',smoket:L.smoket||'',ins:L.ins||'',add:L.add||'n'};
+  /* Answers already kept on this unit win over the defaults. */
+  if(u.sl&&typeof u.sl==='object'){Object.keys(u.sl).forEach(function(k){d[k]=JSON.parse(JSON.stringify(u.sl[k]))});d.id=u.id}
+  if(!Array.isArray(d.t))d.t=[];if(!Array.isArray(d.o)||d.o.length!==3)d.o=[['',''],['',''],['','']];return d}
+/* Answers are kept on the unit as they are typed, so a half-finished lease is still there next time. */
+function slSave(){var u=slFor,k;if(!u||!slDraft)return;k=JSON.parse(JSON.stringify(slDraft));delete k.id;if(u.sl&&u.sl.on)k.on=u.sl.on;else delete k.on;u.sl=k}
+function slPart(d){var st=slIsD(d.start)?parse(d.start):null,dn=slDayNo(d.day);if(!st)return false;if(d.per!=='m'||!dn)return true;
+  return st.getUTCDate()!==Math.min(dn,D(st.getUTCFullYear(),st.getUTCMonth()+1,0).getUTCDate())}
+function slTotal(d){var t=0;[d.base,d.pk].concat(d.o.map(function(r){return r[0]?r[1]:''})).forEach(function(x){var n=slNum(x);if(n>0)t+=n});return round2(t)}
+function slOthAll(d){return String(d.oth||'').split(/\s*[,;\n]\s*/).filter(function(x){return !!x})}
+function slMails(d){var a=mailList(d.lm),b=mailList(d.tm);return [a.length?a.join(', ')+' (landlord)':'',b.length?b.join(', ')+' (tenant)':''].filter(function(x){return !!x}).join('; ')}
+/* Everything the form needs before it can be filled. One line each; the first one is shown. */
+function slCheck(d){var P=[],w=(window.SBROLE==='landlord')?'landlord':'owner',add=function(g,id,m,s){P.push({g:g,id:'sl-'+id,m:m,s:s})},n,i,r,tot=slTotal(d);
+  if(!d.ll)add('slp','ll','Add the '+w+' name.','Add names');
+  if(!d.t.length)add('slp','t0l','Add a tenant.','Add names');
+  if(!d.st)add('slu','st','Add the street.','Add address');
+  if(!d.city)add('slu','city','Add the city.','Add address');
+  if(!/^[A-Z]\d[A-Z] \d[A-Z]\d$/.test(d.pc))add('slu','pc','Postal code: A1A 1A1.','Add address');
+  if(!d.nst&&!d.npo)add('slc','nst','Add the '+w+' address.','Add address');
+  if(!d.ncity)add('slc','ncity','Add the '+w+' city.','Add address');
+  if(!d.npc)add('slc','npc','Add the '+w+' postal code.','Add address');
+  if(d.em==='y'&&!mailList(d.lm).length)add('slc','lm','Add both emails.','Add emails');
+  if(d.em==='y'&&!mailList(d.tm).length)add('slc','tm','Add both emails.','Add emails');
+  if(d.emg==='y'&&!d.emgt)add('slc','emgt','Add the emergency contact.','Add contact');
+  if(!slIsD(d.start))add('slt','start','Add the start date.','Add dates');
+  if(d.term==='f'&&!slIsD(d.end))add('slt','end','Add the end date.','Add dates');
+  if(d.term==='f'&&slIsD(d.start)&&slIsD(d.end)&&d.end<=d.start)add('slt','end','End date: after the start.','Check dates');
+  if(d.term==='o'&&!d.termt)add('slt','termt','Add the term.','Add term');
+  if(!d.day)add('slt','day','Add the rent day.','Add rent day');
+  if(d.per==='o'&&!d.pert)add('slt','pert','Add the rent period.','Add period');
+  n=slNum(d.base);if(!(n>0))add('slt','base',isNaN(n)?'Base rent: numbers only.':'Add the base rent.','Add rent');
+  if(isNaN(slNum(d.pk)))add('slt','pk','Parking: numbers only.','Check amounts');
+  for(i=0;i<3;i++){r=d.o[i];n=slNum(r[1]);if((r[0]&&!(n>0))||(!r[0]&&String(r[1])!==''))add('slt',r[0]?'o'+i:'o'+i+'n','Other charge: name and amount.','Check amounts')}
+  if(!d.payto)add('slt','payto','Add who is paid.','Add payee');
+  if(!d.how)add('slt','how','Add the payment method.','Add payment method');
+  if(String(d.pamt)!==''){n=slNum(d.pamt);if(!(n>0))add('slt','pamt','Partial rent: numbers only.','Check amounts');
+    else if(!slIsD(d.pdue)||!slIsD(d.pfrom)||!slIsD(d.pto)||d.pto<d.pfrom)add('slt',!slIsD(d.pdue)?'pdue':!slIsD(d.pfrom)?'pfrom':'pto','Partial rent: check the dates.','Check dates')}
+  if(String(d.nsf)!==''){n=slNum(d.nsf);if(isNaN(n)||n>20)add('slt','nsf','NSF charge: $20 at most.','Check amounts')}
+  if(slOthAll(d).length>3)add('sli','oth','Other: 3 at most.','Check Other');
+  if(!d.el||!d.ht||!d.wa)add('sli',!d.el?'el':!d.ht?'ht':'wa','Choose who pays each utility.','Choose utilities');
+  if(d.dep==='y'){n=slNum(d.depa);if(!(n>0))add('slr','depa',isNaN(n)?'Deposit: numbers only.':'Add the deposit.','Add deposit');else if(d.per==='m'&&n>tot+0.004)add('slr','depa','Deposit: one month\'s rent at most.','Check deposit')}
+  if(d.key==='y'){n=slNum(d.keya);if(!(n>0))add('slr','keya',isNaN(n)?'Key deposit: numbers only.':'Add the key deposit.','Add key deposit')}
+  if(d.disc==='y'&&!d.disct)add('slr','disct','Describe the discount.','Add discount');
+  if(d.smoke==='y'&&!d.smoket)add('slr','smoket','Add the smoking rules.','Add rules');
+  if(d.ins!=='y'&&d.ins!=='n')add('slr','ins','Choose tenant insurance.','Choose insurance');
+  return P}
+function slK(x){var c=(x.w?'wide':x.c?'c1':'')+(x.k?' '+x.k:'');return (c.trim()?' class="'+c.trim()+'"':'')+(x.h?' data-slif="'+x.h+'"':'')}
+function slF(id,lab,val,x){x=x||{};return '<label'+slK(x)+'>'+lab+'<input id="sl-'+id+'" value="'+esc(val==null?'':val)+'"'+(x.a?' '+x.a:'')+'></label>'}
+function slS(id,lab,val,opts,x){x=x||{};return '<label'+slK(x)+'>'+lab+'<select id="sl-'+id+'">'+opts.map(function(o){return '<option value="'+o[0]+'"'+(String(val)===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></label>'}
+function slC(id,lab,on,x){x=x||{};x.k='slc';return '<label'+slK(x)+'><input type="checkbox" id="sl-'+id+'"'+(on?' checked':'')+'><span>'+lab+'</span></label>'}
+function slT(id,lab,val,x){x=x||{};x.w=1;return '<label'+slK(x)+'>'+lab+'<textarea id="sl-'+id+'" rows="2">'+esc(val||'')+'</textarea></label>'}
+function leaseHtml(u){if(u.side==='tenant'||u.closed||!formsOk())return '';
+  if(!slDraft||slFor!==u||slRole!==window.SBROLE){slDraft=slInit(u);slFor=u;slRole=window.SBROLE}
+  var d=slDraft,W=(window.SBROLE==='landlord')?'Landlord':'Owner',YN=[['y','Yes'],['n','No']],NY=[['n','No'],['y','Yes']],LT=[['','Choose'],['L','Landlord'],['T','Tenant']],PAY=[['n','No charge'],['p','Pay per use']],DT='type="date"',NUM='inputmode="decimal"',i,g=[],
+    grp=function(k,title,body){return subDet(k,title+'<span class="sls" id="sls-'+k+'"></span>','<form class="grid two">'+body+'</form>')};
+  g[0]=slF('ll',W+' legal name',d.ll,{w:1,a:'autocomplete="name"'})+slF('ll2','Second '+W.toLowerCase(),d.ll2,{w:1});
+  for(i=0;i<4;i++)g[0]+=slF('t'+i+'l','Tenant '+(i+1)+' last name',d.t[i]?d.t[i].l:'',{c:1,h:'t'+i,a:'maxlength="50"'})+slF('t'+i+'f','First name',d.t[i]?d.t[i].f:'',{h:'t'+i,a:'maxlength="30"'});
+  g[1]=slF('un','Unit',d.un,{c:1})+slF('no','Street number',d.no,{a:'maxlength="6"'})+slF('st','Street name',d.st,{w:1,a:'maxlength="45"'})+slF('city','City',d.city,{c:1,a:'maxlength="45" autocomplete="address-level2"'})+slF('pc','Postal code',d.pc,{a:'maxlength="7" autocomplete="postal-code"'})
+    +slF('park','Parking',d.park,{w:1,a:'placeholder="1 space, underground"'})+slS('condo','Condo',d.condo,YN,{c:1});
+  g[2]=slF('nun','Unit',d.nun,{c:1,a:'maxlength="8"'})+slF('nno','Street number',d.nno,{a:'maxlength="6"'})+slF('nst','Street name',d.nst,{w:1,a:'maxlength="45"'})+slF('npo','PO box',d.npo,{c:1,a:'maxlength="5"'})+slF('ncity','City',d.ncity,{a:'maxlength="45"'})+slF('nprov','Province',d.nprov,{c:1,a:'maxlength="45"'})+slF('npc','Postal code',d.npc,{a:'maxlength="10"'})
+    +slS('em','Email notices',d.em,YN,{c:1})+slS('emg','Emergency contact',d.emg,YN)+slF('lm',W+' email',d.lm,{w:1,h:'em=y',a:'type="email" autocomplete="email"'})+slF('tm','Tenant email',d.tm,{w:1,h:'em=y'})+slF('emgt','Emergency phone or email',d.emgt,{w:1,h:'emg=y'});
+  g[3]=slF('start','Start',d.start,{w:1,a:DT})+slS('term','Term',d.term,[['f','Fixed'],['m','Monthly'],['o','Other']],{c:1})+slF('end','End',d.end,{w:1,h:'term=f',a:DT})+slF('termt','Other term',d.termt,{w:1,h:'term=o'})
+    +slF('day','Rent day',d.day,{c:1})+slS('per','Each',d.per,[['m','Month'],['o','Other']])+slF('pert','Period',d.pert,{w:1,h:'per=o',a:'placeholder="week"'})
+    +slF('base','Base rent',d.base,{c:1,a:NUM})+slF('pk','Parking',d.pk,{a:NUM});
+  for(i=0;i<3;i++)g[3]+=slF('o'+i+'n','Other charge',d.o[i][0],{c:1,h:'o'+i})+slF('o'+i,'Amount',d.o[i][1],{h:'o'+i,a:NUM});
+  g[3]+='<p class="small muted wide" id="sl-total"></p>'+slF('payto','Payable to',d.payto,{w:1})+slF('how','Payment method',d.how,{w:1,a:'placeholder="e-transfer"'})
+    +slF('pamt','Partial first rent',d.pamt,{c:1,h:'part',a:NUM})+slF('pdue','Due',d.pdue,{w:1,h:'part',a:DT})+slF('pfrom','From',d.pfrom,{w:1,h:'part',a:DT})+slF('pto','To',d.pto,{w:1,h:'part',a:DT})
+    +slF('nsf','NSF charge',d.nsf,{c:1,a:NUM+' placeholder="20 at most"'});
+  g[4]='<span class="label wide">Included in rent</span>'+slC('gas','Gas',d.gas,{c:1})+slC('ac','Air conditioning',d.ac)+slC('stor','Storage',d.stor,{c:1})+slC('laun','Laundry',d.laun,{c:1})+slS('launp','Cost',d.launp,PAY,{h:'laun=1'})+slC('gp','Guest parking',d.gp,{c:1})+slS('gpp','Cost',d.gpp,PAY,{h:'gp=1'})
+    +slF('oth','Other',d.oth,{w:1,a:'placeholder="Internet, cable"'})+slT('svct','Details',d.svct)
+    +'<span class="label wide">Utilities paid by</span>'+slS('el','Electricity',d.el,LT,{c:1})+slS('ht','Heat',d.ht,LT)+slS('wa','Water',d.wa,LT,{c:1})+slT('utt','Utility details',d.utt);
+  g[5]=slS('dep','Rent deposit',d.dep,YN,{c:1})+slF('depa','Amount',d.depa,{h:'dep=y',a:NUM})
+    +slS('key','Key deposit',d.key,NY,{c:1})+slF('keya','Amount',d.keya,{h:'key=y',a:NUM})+slF('keyt','Keys and fobs',d.keyt,{w:1,h:'key=y',a:'placeholder="2 keys, 1 fob"'})
+    +slS('disc','Rent discount',d.disc,NY,{c:1})+slT('disct','Discount',d.disct,{h:'disc=y'})
+    +slS('smoke','Smoking rules',d.smoke,NY,{c:1})+slT('smoket','Rules',d.smoket,{h:'smoke=y'})
+    +slS('ins','Tenant insurance',d.ins,[['','Choose'],['y','Required'],['n','Not required']],{c:1})+slS('add','Additional terms',d.add,[['n','None'],['y','Attached']]);
+  return subDet('lease','Lease','<div id="slfill">'+grp('slp','Parties',g[0])+grp('slu','Unit',g[1])+grp('slc',W+' contact',g[2])+grp('slt','Term and rent',g[3])+grp('sli','Services and utilities',g[4])+grp('slr','Deposits and rules',g[5])
+    +'<div class="btns"><button class="btn pri" data-act="slfill">Fill lease</button></div><p class="small muted" id="sl-note" aria-live="polite">Official Ontario form. You check and sign it.</p><div id="sl-view" hidden></div></div>')}
+/* Reads the form into the draft. The draft, not the page, is what survives a redraw. */
+function slRead(){var d=slDraft,b=$('slfill'),g=function(id){var e=$('sl-'+id);return e?(e.type==='checkbox'?e.checked:String(e.value).trim()):null},i,x,l,f;if(!d||!b)return d;
+  SLKEYS.forEach(function(k){x=g(k);if(x!==null)d[k]=x});
+  if(g('t0l')!==null){d.t=[];for(i=0;i<4;i++){l=g('t'+i+'l')||'';f=g('t'+i+'f')||'';if(l||f)d.t.push({l:l,f:f})}}
+  for(i=0;i<3;i++){x=g('o'+i+'n');if(x!==null)d.o[i]=[x,g('o'+i)||'']}
+  d.pc=d.pc.toUpperCase().replace(/^([A-Z]\d[A-Z])(\d[A-Z]\d)$/,'$1 $2');d.npc=d.npc.toUpperCase().replace(/^([A-Z]\d[A-Z])(\d[A-Z]\d)$/,'$1 $2');return d}
+/* Shows only the questions that apply, the total, and one line per group. */
+function slVis(){var d=slDraft,b=$('slfill');if(!d||!b)return;var part=slPart(d)||String(d.pamt)!=='',st,dn,nx,put=function(id,v){var e=$('sl-'+id);d[id]=v;if(e)e.value=v},
+    has=function(p,j){var a=$('sl-'+p+j+(p==='t'?'l':'n')),f=$('sl-'+p+j+(p==='t'?'f':''));return !!(a&&f&&(a.value.trim()||f.value.trim()))};
+  if(slPart(d)&&(d.pauto||(!d.pfrom&&!d.pto&&!d.pdue))&&d.per==='m'&&slDayNo(d.day)){st=parse(d.start);dn=slDayNo(d.day);nx=perStart(st.getUTCFullYear(),st.getUTCMonth()+(st.getUTCDate()<Math.min(dn,D(st.getUTCFullYear(),st.getUTCMonth()+1,0).getUTCDate())?0:1),dn);
+    put('pfrom',d.start);put('pto',iso(addDays(nx,-1)));put('pdue',d.start);d.pauto=true}
+  [].forEach.call(b.querySelectorAll('[data-slif]'),function(el){var c=el.getAttribute('data-slif'),on,m;
+    if(c==='part')on=part;else if((m=c.match(/^([to])(\d)$/)))on=+m[2]===0||has(m[1],+m[2])||has(m[1],+m[2]-1);
+    else{m=c.split('=');on=m[1]==='1'?d[m[0]]===true:d[m[0]]===m[1]}
+    el.hidden=!on});
+  var tt=$('sl-total');if(tt)tt.textContent='Total '+money(slTotal(d));slSums()}
+function slSums(){var d=slDraft,by={},f=function(x){return slIsD(x)?fmt(parse(x)).slice(4):''},set=function(k,t){var e=$('sls-'+k);if(e)e.textContent=by[k]?by[k].s:t};if(!d)return;
+  slCheck(d).forEach(function(p){if(!by[p.g])by[p.g]=p});
+  set('slp',[d.ll].concat(d.t.map(function(t){return (t.f+' '+t.l).trim()})).filter(function(x){return !!x}).join(', '));
+  set('slu',(d.no+' '+d.st).trim()+(d.un?' #'+d.un:'')+(d.condo==='y'?' \u00b7 Condo':''));
+  set('slc',d.ncity+' \u00b7 Email '+(d.em==='y'?'yes':'no'));
+  set('slt',(d.term==='f'?f(d.start)+' to '+f(d.end):d.term==='m'?'Monthly from '+f(d.start):'From '+f(d.start))+' \u00b7 '+money(slTotal(d)));
+  set('sli',[d.gas?'Gas':'',d.ac?'Air conditioning':'',d.stor?'Storage':'',d.laun?'Laundry':'',d.gp?'Guest parking':''].concat(slOthAll(d)).filter(function(x){return !!x}).join(', ')||'Nothing extra');
+  set('slr',(d.dep==='y'?'Deposit '+money(slNum(d.depa)||0):'No deposit')+' \u00b7 Insurance '+(d.ins==='y'?'required':'not required'))}
+function slAfter(){if($('slfill'))slVis()}
+function slOn(e){var t=e.target,b=$('slfill');if(!t||!t.id||t.id.indexOf('sl-')!==0||!b||!b.contains(t))return;slRead();if(/^sl-p(from|to|due)$/.test(t.id))slDraft.pauto=false;slVis();slSave()}
+/* What goes in each box of the form. Text by field, ticks by field. Boxes that do not apply are left empty. */
+function slVals(d){var T={},C={},ix=function(i){return i?'['+i+']':''},A=function(x){return amt2(slNum(x))},yn=function(k,on){C[k+'.yes']=!!on;C[k+'.no']=!on},S='section6.suggestions.service.',o;
+  T['section1.landlord.instructorInfo.instructorName.instrName']=d.ll+(d.ll2?' and '+d.ll2:'');
+  d.t.slice(0,4).forEach(function(t,i){var k='section1.tenantsnames.tenant'+ix(i)+'.instructorInfo.instructorName.';T[k+'instrName']=t.l;T[k+'evalName']=t.f});
+  T['section2.busUnitNo']=d.un;T['section2.busStreetNo']=d.no;T['section2.busStreetName']=d.st;T['section2.busCity']=d.city;T['section2.busPostalCode']=d.pc;T['section2.vehicle']=d.park;yn('section2.#subform',d.condo==='y');
+  T['section3.unitNo']=d.nun;T['section3.streetNo']=d.nno;T['section3.streetName']=d.nst;T['section3.unitNo[1]']=d.npo;T['section3.city']=d.ncity;T['section3.province']=d.nprov;T['section3.postalCode']=d.npc;
+  yn('section3.question1',d.em==='y');if(d.em==='y')T['section3.question1.email']=slMails(d);
+  yn('section3.question2',d.emg==='y');if(d.emg==='y')T['section3.question2.comment']=d.emgt;
+  T['section4.question1.date']=slYmd(d.start);C['section4.question2.choice1']=d.term==='f';C['section4.question2.choice2']=d.term==='m';C['section4.question2.choice3']=d.term==='o';
+  if(d.term==='f')T['section4.question2.date']=slYmd(d.end);if(d.term==='o')T['section4.question2.specify']=d.termt;
+  T['section5.text']=d.day;C['section5.month']=d.per==='m';C['section5.other']=d.per==='o';if(d.per==='o')T['section5.specify']=d.pert;
+  T['section5.Table1.Row1.cost']=A(d.base);if(slNum(d.pk)>0)T['section5.Table1.Row2.cost']=A(d.pk);
+  o=d.o.filter(function(r){return r[0]&&slNum(r[1])>0});o.forEach(function(r,i){var k='section5.Table1.Row4'+ix(i)+'.';T[k+'specify']=r[0];T[k+'cost']=A(r[1])});
+  T['section5.Table1.Row6.totalcost']=amt2(slTotal(d));T['section5.#subform[2].questionc']=d.payto;T['section5.#subform[3].questiond']=d.how;
+  if(slNum(d.pamt)>0){T['section5.questione.day']=A(d.pamt);T['section5.questione.date']=slYmd(d.pdue);T['section5.questione.RWFrom']=slYmd(d.pfrom);T['section5.questione.RWTO']=slYmd(d.pto)}
+  if(String(d.nsf)!==''&&!isNaN(slNum(d.nsf)))T['section5.questionf.day']=A(d.nsf);
+  [d.gas,d.ac,d.stor,d.laun,d.gp].forEach(function(on,i){C[S+'yes'+ix(i)]=!!on;C[S+'no'+ix(i)]=!on});
+  C[S+'charge1']=!!d.laun&&d.launp!=='p';C[S+'payperuse1']=!!d.laun&&d.launp==='p';C[S+'charge2']=!!d.gp&&d.gpp!=='p';C[S+'payperuse2']=!!d.gp&&d.gpp==='p';
+  slOthAll(d).slice(0,3).forEach(function(n,i){var k=S+'other'+ix(i)+'.';T[k+'specify']=n;C[k+'yes']=true;C[k+'no']=false});
+  T['section6.comment']=d.svct;[d.el,d.ht,d.wa].forEach(function(x,i){C['section6.utilities.Landlord'+ix(i)]=x==='L';C['section6.utilities.tenant'+ix(i)]=x==='T'});T['section6.comment2']=d.utt;
+  C['section7.question2.yes']=d.disc!=='y';C['section7.question2.c']=d.disc==='y';if(d.disc==='y')T['section7.comment']=d.disct;
+  C['section8.question2.yes']=d.dep!=='y';C['section8.question2.c']=d.dep==='y';if(d.dep==='y')T['section8.question2.deposit']=A(d.depa);
+  C['section9.question2.yes']=d.key!=='y';C['section9.question2.c']=d.key==='y';if(d.key==='y'){T['section9.question2.deposit']=A(d.keya);T['section9.comment']=d.keyt}
+  C['section10.question2.None']=d.smoke!=='y';C['section10.question2.Smokingrules']=d.smoke==='y';if(d.smoke==='y')T['section10.comment']=d.smoket;
+  C['section11.question2.choice1']=d.ins==='n';C['section11.question2.choice2']=d.ins==='y';C['section15.choice1']=d.add!=='y';C['section15.choice1[1]']=d.add==='y';
+  [d.ll,d.ll2].filter(function(x){return !!x}).forEach(function(n,i){T['section17.landlords.signature'+(i+1)+'.name']=n});
+  d.t.slice(0,4).forEach(function(t,i){T['section17.tenants.signature'+(i+1)+'.name']=(t.f+' '+t.l).trim()});
+  return {t:T,c:C}}
+/* Will this text show whole in its box on the form? The form clips what does not fit. */
+function slFits(t,a){var fs=(a.defaultAppearanceData&&a.defaultAppearanceData.fontSize)||11,w=(a.rect[2]-a.rect[0]-6)/1.03,h=a.rect[3]-a.rect[1],n=0,ok=true,W;t=String(t==null?'':t);if(!t)return true;
+  if(!slCv)slCv=document.createElement('canvas').getContext('2d');slCv.font=fs+'px Arial, Helvetica, sans-serif';W=function(x){return slCv.measureText(x).width};
+  if(!a.multiLine)return W(t)<=w;
+  t.split(/\r\n?|\n/).forEach(function(par){var cur='';if(!par){n++;return}par.split(' ').forEach(function(wd){var x=cur?cur+' '+wd:wd;if(W(wd)>w)ok=false;if(!cur||W(x)<=w)cur=x;else{n++;cur=wd}});n++});
+  return ok&&n<=Math.max(1,Math.floor(h/(1.35*fs)))}
+function slLab(k){var M=[[/landlord\.instructor/,'Legal name'],[/instrName/,'Tenant last name'],[/evalName/,'Tenant first name'],[/busUnitNo/,'Unit'],[/busStreetNo/,'Street number'],[/busStreetName/,'Street name'],[/busCity/,'City'],[/busPostalCode/,'Postal code'],[/vehicle/,'Parking'],
+    [/question1\.email/,'Emails'],[/question2\.comment/,'Emergency contact'],[/^section3/,'Contact address'],[/section4.*specify/,'Other term'],[/section5\.text/,'Rent day'],[/section5\.specify/,'Period'],[/Row4.*specify/,'Other charge'],[/questionc/,'Payable to'],[/questiond/,'Payment method'],
+    [/cost|deposit|questione|questionf/,'Amount'],[/other.*specify/,'Other'],[/section6\.comment2/,'Utility details'],[/section6\.comment/,'Details'],[/section7/,'Discount'],[/section9\.comment/,'Keys and fobs'],[/section10/,'Smoking rules'],[/signature/,'Name']],i;
+  for(i=0;i<M.length;i++)if(M[i][0].test(k))return M[i][1];return 'Text'}
+function slFill(u,d,say){var v=slVals(d);say('Filling');
+  return fetch(SLSRC).then(function(r){if(!r.ok)throw new Error('none');return r.arrayBuffer()}).then(function(buf){return window.SBlease.lib().then(function(L){return L.getDocument({data:buf}).promise})}).then(function(doc){var stg=doc.annotationStorage,n=0,ps=[],cover=[],bad='',i;
+    if(doc.numPages!==14)throw new Error('form');for(i=1;i<=14;i++)ps.push(doc.getPage(i).then(function(pg){return pg.getAnnotations({intent:'display'})}));
+    return Promise.all(ps).then(function(all){all.forEach(function(an,pi){an.forEach(function(a){if(a.subtype!=='Widget'||!a.fieldName)return;var k=a.fieldName.replace(/^form1\[0\]\.page1\[0\]\.body\[0\]\./,'').replace(/\[0\]/g,''),x;
+        if(a.pushButton){cover.push({pi:pi,rect:a.rect});return}
+        if(a.fieldType==='Tx'){if(/idNumber$/.test(k)){if(a.defaultFieldValue)stg.setValue(a.id,{value:String(a.defaultFieldValue)});return}
+          x=v.t[k];if(k==='section3.province'){stg.setValue(a.id,{value:String(x||'')});return}
+          if(x===undefined||x===null||x==='')return;x=String(x);if(!bad&&!slFits(x,a))bad=k;stg.setValue(a.id,{value:x});n++;return}
+        if(a.checkBox&&v.c[k]!==undefined){stg.setValue(a.id,{value:!!v.c[k]});n++}})});
+      if(n<50||cover.length!==11)throw new Error('form');if(bad){var er=new Error('long');er.k=bad;throw er}
+      var pl=[],q;for(q=1;q<=14;q++)pl.push(q);
+      return formPrint(doc,pl,null,cover).then(function(by){return {by:by,doc:doc,cover:cover,n:n}})})}).then(function(r){
+    n1Doc={id:u.id,kind:'SL',signed:false,bytes:r.by,name:'Lease - '+String(u.addr).replace(/[^A-Za-z0-9 #.,-]/g,'').slice(0,60)+'.pdf'};window.SBsllast={bytes:r.by.length,vals:v,set:r.n};
+    return slShow(r.doc,u,r.cover).then(function(){say('Check every line before you sign.');return true})},function(er){say(er&&er.message==='none'?'Not available here.':er&&er.message==='long'?'Too long for the form: '+slLab(er.k)+'.':'Could not fill the form.');return false})}
+function slShow(doc,u,cover){var box=$('sl-view');if(!box)return Promise.resolve();[$('n1-view'),$('n4-view')].forEach(function(o){if(o){o.hidden=true;o.innerHTML=''}});box.hidden=false;
+  box.innerHTML='<div class="btns" style="margin:10px 0 4px"><button class="btn pri" data-act="n1save">Download</button><button class="btn" data-act="slclose">Close</button></div><p class="small muted" id="sl-sign">Both sign on page 7. Tenant copy within 21 days.</p><div id="n1-pages"></div>';
+  return pagesShow(doc,[1,2,3,4,5,6,7],null,'lease',cover)}
+/* Fill lease: check the answers, keep them on the unit, then fill. Details the other forms also need are kept when they were empty. */
+function slGo(u){var d=slRead(),P,p,e,k,say=function(t){var x=$('sl-note');if(x)x.textContent=t};if(!d||slFor!==u)return;P=slCheck(d);
+  if(P.length){p=P[0];subOpen[p.g]=true;renderDetail();say(p.m);e=$(p.id);if(e){try{e.focus()}catch(z){}if(e.scrollIntoView)e.scrollIntoView({block:'center'})}return}
+  var first=!(u.sl&&u.sl.on);k=JSON.parse(JSON.stringify(d));delete k.id;k.on=iso(TODAY);u.sl=k;
+  if(!u.llName)u.llName=d.ll;
+  if(!u.llAddr)u.llAddr=((d.nno+' '+d.nst).trim()+(d.nun?' #'+d.nun:'')+(d.npo?(d.nst?', ':'')+'PO Box '+d.npo:'')+', '+d.ncity+(d.nprov?', '+(/^ontario$/i.test(d.nprov)?'ON':d.nprov):'')+' '+d.npc).replace(/\s+/g,' ').trim();
+  if(!u.n4A||u.n4A.src!==u.addr)u.n4A={no:d.no,st:d.st,un:d.un,city:d.city,pc:d.pc,src:u.addr};
+  if(first)hist(u,'Lease filled for review');
+  slFill(u,d,say)}
 function msgKinds(u,c){var k=[],ll=(window.SBROLE==='landlord');
   if(u.side==='tenant'){k.push(['client',u.termEnd?'Client: lease end':'Client: N1 check']);return k}
   if(u.termEnd&&parse(u.termEnd)>=TODAY)k.push(['renew','Tenant: staying or leaving']);
@@ -1170,6 +1364,8 @@ $('detail').addEventListener('click',function(e){var b=e.target.closest('[data-a
   if(a==='n1clear'){var pc=$('n1s-pad');if(pc)pc.getContext('2d').clearRect(0,0,pc.width,pc.height);n1Ink=null;return}
   if(a==='n1send'){n1Send(u,view(u));return}
   if(a==='n1close'){var nv=$('n1-view');if(nv){nv.hidden=true;nv.innerHTML=''}return}
+  if(a==='slclose'){slOff();return}
+  if(a==='slfill'){if(formsOk())slGo(u);return}
   if(a==='n4edit'){n4Edit=true;renderDetail();return}
   if(a==='n4close'){var v4=$('n4-view');if(v4){v4.hidden=true;v4.innerHTML=''}return}
   if((a==='n4fill'||a==='n4sign')&&!formsOk())return;
@@ -1230,6 +1426,7 @@ $('detail').addEventListener('click',function(e){var b=e.target.closest('[data-a
 $('detail').addEventListener('toggle',function(e){var t=e.target;if(!t.classList||!t.classList.contains('more'))return;if(t.dataset.sub)subOpen[t.dataset.sub]=t.open;else openLL=t.open},true);
 $('detail').addEventListener('submit',function(e){e.preventDefault();var nx=e.target.nextElementSibling,b=nx&&nx.querySelector?nx.querySelector('[data-act]'):null;if(b)b.click()});
 $('detail').addEventListener('change',function(e){var t=e.target,r;if(t&&t.id==='n1s-who'){r=$('n1s-rep');if(r)r.hidden=t.value!=='R'}});
+$('detail').addEventListener('input',slOn);$('detail').addEventListener('change',slOn);
 $('detail').addEventListener('keydown',function(e){var t=e.target;if(e.key!=='Enter'||!t||(t.id!=='ld-c'&&t.id!=='ld-p'))return;e.preventDefault();var b=$('detail').querySelector('[data-act=ledsave]');if(b)b.click()});
 $('detail').addEventListener('change',function(e){var t=e.target,u=units.filter(function(x){return x.id===sel})[0];if(!u||!t||(t.id!=='ow-given'&&t.id!=='ow-day'))return;
   if(t.id==='ow-day')u.rentDay=+t.value;
@@ -1463,7 +1660,7 @@ function fcRun(){var dv=$('fc-date').value,rv=$('fc-rent').value.trim(),ex=$('fc
   out.innerHTML=h;out.hidden=false;$('fc-btn').classList.remove('pri')}
 if($('fcForm')){$('fcForm').addEventListener('submit',function(e){e.preventDefault();fcRun()});
   $('fc-out').addEventListener('click',function(e){var t=e.target;if(t&&t.id==='fc-go'&&window.SBtrial)window.SBtrial()})}
-window.SB={fcDates:fcDates,n4Rows:n4Rows,n4Vals:n4Vals,addrParts:addrParts,ledOwing:ledOwing,ledBad:ledBad,ledPers:ledPers,n4Give:n4Give,n4End:n4End,vhtIsDone:vhtIsDone,VHT:VHT,closedDue:closedDue,recText:recText,rentNext:rentNext,ownDates:ownDates,ownOwed:ownOwed,ownCheck:ownCheck,rentDay:rentDay,perEndOnAfter:perEndOnAfter,isPerEnd:isPerEnd,prefs:prefs,isCondo:isCondo,corpNeed:corpNeed,corpDone:corpDone,vhtYear:vhtYear,vhtDue:vhtDue,vhtUnits:vhtUnits,vhtOn:vhtOn,vhtSet:vhtSet,VHTURL:VHTURL,mailList:mailList,stillQ:stillQ,stillHtml:function(u){return stillBtns(u,stillNew===u.id,stillErr,stillV)},stillDo:function(id,a,box){var u=units.filter(function(x){return x.id===id})[0],m=stillAct(u,a,box);renderRadar();return m},undoOne:function(id){var u=units.filter(function(x){return x.id===id})[0];if(u)undoOne(u);renderRadar()},sameAddr:sameAddr,repText:repText,repRows:repRows,stillAsk:stillAsk,hi:hi,canText:CANTEXT,cur:function(){return sel},units:units,view:view,TODAY:TODAY,esc:esc,money:money,fom:fom,open:function(id){sel=id;msg='';renderRadar()},bump:function(){nextId=Math.max.apply(null,units.map(function(u){return u.id}).concat([0]))+1;undoLL={}}};
+window.SB={fcDates:fcDates,n4Rows:n4Rows,n4Vals:n4Vals,addrParts:addrParts,slInit:slInit,slCheck:slCheck,slVals:slVals,slFits:slFits,slTen:slTen,slPart:slPart,slTotal:slTotal,slDraft:function(){return slDraft},ledOwing:ledOwing,ledBad:ledBad,ledPers:ledPers,n4Give:n4Give,n4End:n4End,vhtIsDone:vhtIsDone,VHT:VHT,closedDue:closedDue,recText:recText,rentNext:rentNext,ownDates:ownDates,ownOwed:ownOwed,ownCheck:ownCheck,rentDay:rentDay,perEndOnAfter:perEndOnAfter,isPerEnd:isPerEnd,prefs:prefs,isCondo:isCondo,corpNeed:corpNeed,corpDone:corpDone,vhtYear:vhtYear,vhtDue:vhtDue,vhtUnits:vhtUnits,vhtOn:vhtOn,vhtSet:vhtSet,VHTURL:VHTURL,mailList:mailList,stillQ:stillQ,stillHtml:function(u){return stillBtns(u,stillNew===u.id,stillErr,stillV)},stillDo:function(id,a,box){var u=units.filter(function(x){return x.id===id})[0],m=stillAct(u,a,box);renderRadar();return m},undoOne:function(id){var u=units.filter(function(x){return x.id===id})[0];if(u)undoOne(u);renderRadar()},sameAddr:sameAddr,repText:repText,repRows:repRows,stillAsk:stillAsk,hi:hi,canText:CANTEXT,cur:function(){return sel},units:units,view:view,TODAY:TODAY,esc:esc,money:money,fom:fom,open:function(id){sel=id;msg='';renderRadar()},bump:function(){nextId=Math.max.apply(null,units.map(function(u){return u.id}).concat([0]))+1;undoLL={}}};
 syncDeal();renderRadar();buildDeal();
 })();
 </script>
@@ -2227,7 +2424,7 @@ window.SBPAY={agent:'https://buy.stripe.com/test_fZufZhdJZ6AH3Wg7OSgw000',landlo
 })();
 </script>
 <script>/* Phones can hold an old page: check for a newer build and offer it. */
-(function(){var B='Dec 29, 1:53 PM',last=0,bar=null;
+(function(){var B='Dec 29, 3:33 PM',last=0,bar=null;
   function show(){if(bar)return;bar=document.createElement('div');bar.setAttribute('role','status');bar.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--ink,#111);color:var(--bg,#fff);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));display:flex;gap:12px;align-items:center;justify-content:center;font-size:15px';
     var t=document.createElement('span');t.textContent='New version';var b=document.createElement('button');b.type='button';b.className='btn';b.textContent='Refresh';b.onclick=function(){location.replace(location.pathname+'?v='+Date.now())};var l=document.createElement('button');l.type='button';l.className='btn';l.textContent='Later';l.onclick=function(){bar.remove();bar=null;last=Date.now()+540000};bar.appendChild(t);bar.appendChild(b);bar.appendChild(l);document.body.appendChild(bar)}
   function check(){if(Date.now()-last<60000)return;last=Date.now();try{fetch(location.pathname+'?b='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){var m=/var B='([^']+)',last=0/.exec(t);if(m&&m[1]!==B)show()},function(){})}catch(e){}}
