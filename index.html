@@ -155,6 +155,12 @@ body.role-landlord .plans{grid-template-columns:minmax(0,420px)}
 .authbox label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;font-weight:600}
 .authbox input{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
 #p-auth{padding-block:28px 48px}#p-auth h1{margin-bottom:16px}
+#fc-h{margin:28px 0 12px}
+.authbox label.fcx{flex-direction:row;align-items:center;gap:8px;font-weight:400}
+.authbox label.fcx input{padding:0;border:0;width:18px;height:18px;flex:none}
+#fc-out{display:flex;flex-direction:column;gap:12px}
+#fc-out[hidden]{display:none}
+#fc-out p{margin:0}
 body.authing nav.tabs,body.authing main,body.authing footer,body.authing #p-role{display:none}
 #foldBar{padding:10px 16px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:.85rem}#foldBar .btn{padding:4px 12px;font-size:.8rem}
 #p-radar.drop .panel:first-child{outline:2px dashed var(--accent);outline-offset:-2px}
@@ -179,7 +185,7 @@ body.newpw nav.tabs,body.newpw main,body.newpw footer,body.newpw #p-role,body.ne
 </div></header>
 
 <section id="p-auth" class="wrap" hidden>
-  <h1>Sign in</h1>
+  <h1 id="au-h">Sign in</h1>
   <form id="authForm" class="authbox panel">
     <label>Email<input id="au-email" type="email" autocomplete="email" required></label>
     <label>Password<input id="au-pw" type="password" autocomplete="current-password" minlength="8" required></label>
@@ -188,6 +194,16 @@ body.newpw nav.tabs,body.newpw main,body.newpw footer,body.newpw #p-role,body.ne
     <div class="btns"><button class="btn pri" type="submit" id="au-in">Sign in</button><button class="btn" type="button" id="au-up">Create account</button></div>
     <div><button class="linkbtn" type="button" id="au-forgot">Forgot password</button></div>
     <p class="small muted">By creating an account you agree to the terms and privacy policy.</p>
+  </form>
+  <h2 id="fc-h">Rent increase check</h2>
+  <form id="fcForm" class="authbox panel" aria-labelledby="fc-h" novalidate>
+    <p class="small muted">Free. No account. Ontario.</p>
+    <label>Last increase, or lease start<input id="fc-date" type="date"></label>
+    <label>Monthly rent<input id="fc-rent" type="number" step="0.01" inputmode="decimal"></label>
+    <label class="fcx"><input id="fc-ex" type="checkbox">First occupied after Nov 15, 2018</label>
+    <div id="fc-msg" class="note red" hidden></div>
+    <div class="btns"><button class="btn pri" type="submit" id="fc-btn">Check</button></div>
+    <div id="fc-out" hidden></div>
   </form>
 </section>
 
@@ -1423,7 +1439,27 @@ $('repBox').addEventListener('click',function(e){var id=e.target.id,say=function
   if(id==='rep-send'){tx=repText(repOwner);var sub='Rent report'+(repOwner?', '+repOwner:'');
     if(navigator.share){navigator.share({title:sub,text:tx}).then(function(){say('')},function(er){if(!er||er.name!=='AbortError')location.href='mailto:?subject='+encodeURIComponent(sub)+'&body='+encodeURIComponent(tx)});return}
     location.href='mailto:?subject='+encodeURIComponent(sub)+'&body='+encodeURIComponent(tx)}});
-window.SB={n4Rows:n4Rows,n4Vals:n4Vals,addrParts:addrParts,ledOwing:ledOwing,ledBad:ledBad,ledPers:ledPers,n4Give:n4Give,n4End:n4End,vhtIsDone:vhtIsDone,VHT:VHT,closedDue:closedDue,recText:recText,rentNext:rentNext,ownDates:ownDates,ownOwed:ownOwed,ownCheck:ownCheck,rentDay:rentDay,perEndOnAfter:perEndOnAfter,isPerEnd:isPerEnd,prefs:prefs,isCondo:isCondo,corpNeed:corpNeed,corpDone:corpDone,vhtYear:vhtYear,vhtDue:vhtDue,vhtUnits:vhtUnits,vhtOn:vhtOn,vhtSet:vhtSet,VHTURL:VHTURL,mailList:mailList,stillQ:stillQ,stillHtml:function(u){return stillBtns(u,stillNew===u.id,stillErr,stillV)},stillDo:function(id,a,box){var u=units.filter(function(x){return x.id===id})[0],m=stillAct(u,a,box);renderRadar();return m},undoOne:function(id){var u=units.filter(function(x){return x.id===id})[0];if(u)undoOne(u);renderRadar()},sameAddr:sameAddr,repText:repText,repRows:repRows,stillAsk:stillAsk,hi:hi,canText:CANTEXT,cur:function(){return sel},units:units,view:view,TODAY:TODAY,esc:esc,money:money,fom:fom,open:function(id){sel=id;msg='';renderRadar()},bump:function(){nextId=Math.max.apply(null,units.map(function(u){return u.id}).concat([0]))+1;undoLL={}}};
+/* Free check on the sign-in page: the same date rules as a unit, no account, nothing stored or sent.
+   Late notice: the next month-date (same day of the month) whose last Friday before the 90-day mark has not passed.
+   alt: a nearer month-date that is still lawful (91 days or more away) although its Friday has passed. */
+function fcDates(last,today){var anniv=addMonths(last,12),safe=function(d){return lastFridayOnOrBefore(addDays(d,-91))},e=anniv,late=false,alt=null,i,by,x,ml;
+  if(today>addDays(anniv,-91)){late=true;for(i=1;i<720;i++){e=addMonths(anniv,i);if(safe(e)>=today)break;x=addDays(e,-91);if(!alt&&x>=today)alt={effective:e,serveBy:x}}}
+  by=safe(e);if(by<today)by=addDays(e,-91);ml=addDays(by,-5);if(ml<today){ml=addDays(e,-96);if(ml>by)ml=by;if(ml<today)ml=null}return {anniv:anniv,effective:e,serveBy:by,mail:ml,late:late,months:late?monthsBetween(anniv,e):0,alt:alt}}
+function fcRun(){var dv=$('fc-date').value,rv=$('fc-rent').value.trim(),ex=$('fc-ex').checked,msg=$('fc-msg'),out=$('fc-out'),bad=function(t){msg.textContent=t;msg.hidden=false;out.hidden=true;out.innerHTML=''},last,rent,r,y,g,nr,cap,h,gl=[],yy;
+  if(!/^\d{4}-\d\d-\d\d$/.test(dv)){bad('Add the date.');return}last=parse(dv);
+  if(isNaN(last.getTime())||last.getUTCFullYear()<1950||last>addMonths(TODAY,24)){bad('Check the date.');return}
+  rent=round2(+rv||0);if(rv!==''&&!(rent>0)){bad('Check the rent.');return}
+  msg.hidden=true;r=fcDates(last,TODAY);y=r.effective.getUTCFullYear();g=GUIDE[y];nr=(!ex&&g!=null&&rent>0)?round2(rent*(1+g/100)):null;
+  cap=ex?'<b>No cap</b><span class="small muted">Exempt unit</span>':g==null?'<b>Not set yet</b><span class="small muted">'+y+' guideline: by Aug 31, '+(y-1)+'</span>':'<b class="num">'+(nr?money(nr):g+'%')+'</b><span class="small muted">'+(nr?g+'% guideline, '+y:'Guideline, '+y)+'</span>';
+  h='<div class="kv"><div><span class="label">Serve '+(ex?'N2':'N1')+' by</span><b class="num" id="fc-by">'+fmt(r.serveBy)+'</b><span class="small muted" id="fc-mail">'+(r.mail?'By mail: '+fmt(r.mail).slice(4,-6):'Mail: too late')+'</span></div><div><span class="label">New rent from</span><b class="num" id="fc-from">'+fmt(r.effective).slice(4)+'</b></div><div id="fc-cap"><span class="label">New rent, max</span>'+cap+'</div></div>';
+  if(r.late)h+='<p class="note warn" id="fc-late">Earliest was '+fmt(r.anniv).slice(4)+'. '+(r.months>12?'Missed years cannot be added.':'Delay: '+r.months+(r.months===1?' month':' months')+(nr?', '+money(round2((nr-rent)*r.months)):'')+'.')+'</p>'+(r.alt?'<p class="small" id="fc-alt">'+fmt(r.alt.effective).slice(4)+' still works if served by '+fmt(r.alt.serveBy).slice(0,-6)+', not by mail.</p>':'');
+  for(yy=TODAY.getUTCFullYear();yy<=TODAY.getUTCFullYear()+2;yy++)if(GUIDE[yy]!=null)gl.push(GUIDE[yy]+'% for '+yy);
+  h+='<div class="btns"><button class="btn pri" type="button" id="fc-go">Start trial</button></div><p class="small muted" id="fc-pitch">Reminders before each date. 30 days free, no card.</p>'
+    +'<details class="more inr"><summary>Rules</summary><div class="bd2"><ul class="small rules" id="fc-rules"><li>12 months since the last increase, or since move-in (RTA s. 119).</li><li>90 days of written notice on the Board form (s. 116).</li><li>Serve-by date here: the last Friday before the 90-day mark.</li><li>Mail counts 5 days later (s. 191).</li><li>Late notice: the next month-date that still leaves 90 days.</li><li>Guideline: '+gl.join(', ')+'.</li><li>Missed years cannot be added later.</li><li>First occupied after Nov 15, 2018: no cap, form N2 (s. 6.1).</li></ul></div></details><p class="small muted" id="fc-fine">Dates only. Not legal advice.</p>';
+  out.innerHTML=h;out.hidden=false;$('fc-btn').classList.remove('pri')}
+if($('fcForm')){$('fcForm').addEventListener('submit',function(e){e.preventDefault();fcRun()});
+  $('fc-out').addEventListener('click',function(e){var t=e.target;if(t&&t.id==='fc-go'&&window.SBtrial)window.SBtrial()})}
+window.SB={fcDates:fcDates,n4Rows:n4Rows,n4Vals:n4Vals,addrParts:addrParts,ledOwing:ledOwing,ledBad:ledBad,ledPers:ledPers,n4Give:n4Give,n4End:n4End,vhtIsDone:vhtIsDone,VHT:VHT,closedDue:closedDue,recText:recText,rentNext:rentNext,ownDates:ownDates,ownOwed:ownOwed,ownCheck:ownCheck,rentDay:rentDay,perEndOnAfter:perEndOnAfter,isPerEnd:isPerEnd,prefs:prefs,isCondo:isCondo,corpNeed:corpNeed,corpDone:corpDone,vhtYear:vhtYear,vhtDue:vhtDue,vhtUnits:vhtUnits,vhtOn:vhtOn,vhtSet:vhtSet,VHTURL:VHTURL,mailList:mailList,stillQ:stillQ,stillHtml:function(u){return stillBtns(u,stillNew===u.id,stillErr,stillV)},stillDo:function(id,a,box){var u=units.filter(function(x){return x.id===id})[0],m=stillAct(u,a,box);renderRadar();return m},undoOne:function(id){var u=units.filter(function(x){return x.id===id})[0];if(u)undoOne(u);renderRadar()},sameAddr:sameAddr,repText:repText,repRows:repRows,stillAsk:stillAsk,hi:hi,canText:CANTEXT,cur:function(){return sel},units:units,view:view,TODAY:TODAY,esc:esc,money:money,fom:fom,open:function(id){sel=id;msg='';renderRadar()},bump:function(){nextId=Math.max.apply(null,units.map(function(u){return u.id}).concat([0]))+1;undoLL={}}};
 syncDeal();renderRadar();buildDeal();
 })();
 </script>
@@ -2123,7 +2159,7 @@ window.SBPAY={agent:'https://buy.stripe.com/test_fZufZhdJZ6AH3Wg7OSgw000',landlo
   function go(up){var e=$('au-email').value.trim(),p=$('au-pw').value,r2=$('au-pw2-row'),p2=$('au-pw2');if(!e||p.length<8){say('Enter your email and a password of 8 or more characters.',true);return}
     if(up){if(r2.hidden){r2.hidden=false;say('Enter the password again.');p2.focus();return}if(p!==p2.value){say('Passwords differ.',true);return}}else{r2.hidden=true;p2.value=''}
     say(up?'Creating your account':'Signing in');
-    (up?store.signUp(e,p):store.signIn(e,p)).then(function(r){if(r&&r.confirm){$('au-pw2').value='';$('au-pw2-row').hidden=true;say('Check your email for a confirmation link, then sign in here.');return}say('');$('au-pw').value='';$('au-pw2').value='';$('au-pw2-row').hidden=true;enter()},function(err){say(err.message,true)})}
+    (up?store.signUp(e,p):store.signIn(e,p)).then(function(r){if(r&&r.confirm){upMode(false);say('Check your email for a confirmation link, then sign in here.');return}say('');$('au-pw').value='';$('au-pw2').value='';$('au-pw2-row').hidden=true;enter()},function(err){say(err.message,true)})}
   var pc=$('pay-check');if(pc)pc.addEventListener('click',function(){payMsg('Checking');getPlan(true).then(function(p){payMsg(p&&p.paid?'':'No payment found yet. Try again in a minute.')})});
   var up=$('upBtn');if(up)up.addEventListener('click',function(){if(up.dataset.go){up.dataset.go='';up.textContent='Checking';getPlan(true).then(function(p){up.textContent='Upgrade';var n=$('save-note');if(p&&p.plan==='agent'){if(n)n.hidden=true}else if(n){n.textContent='Still on Landlord. Try again in a minute.';n.hidden=false}});return}
     var n=$('save-note');if(n){n.textContent='Stripe emails you a link. Choose Agent there. Then press Done here.';n.hidden=false}up.dataset.go='1';up.textContent='Done';window.open(portal(),'_blank','noopener')});
@@ -2163,16 +2199,20 @@ window.SBPAY={agent:'https://buy.stripe.com/test_fZufZhdJZ6AH3Wg7OSgw000',landlo
     if(a==='fold'){var fc=$('fold-connect');if(fc&&!fc.hidden)fc.click()}else{var na=$('n-addr');if(na)na.focus()}});
   ['click','change'].forEach(function(ev){document.addEventListener(ev,function(){setTimeout(guide,60)})});
   window.SBguide=guide;
-  $('authForm').addEventListener('submit',function(ev){ev.preventDefault();go(false)});
-  $('au-up').addEventListener('click',function(){go(true)});
+  /* Create-account mode (the free check's "Start trial" opens it): Enter then creates the account; Sign in still signs in. */
+  function upMode(on){var i=$('au-in'),u=$('au-up'),h=$('au-h');i.type=on?'button':'submit';u.type=on?'submit':'button';i.classList.toggle('pri',!on);u.classList.toggle('pri',!!on);if(h)h.textContent=on?'Create account':'Sign in';if(!on){$('au-pw2-row').hidden=true;$('au-pw2').value=''}}
+  window.SBtrial=function(){upMode(true);say('');var f=$('au-h');if(f&&f.scrollIntoView)f.scrollIntoView({block:'start'});$('au-email').focus()};
+  $('authForm').addEventListener('submit',function(ev){ev.preventDefault();go($('au-up').type==='submit')});
+  $('au-up').addEventListener('click',function(ev){if($('au-up').type==='submit')return;ev.preventDefault();upMode(true);go(true)});
+  $('au-in').addEventListener('click',function(ev){if($('au-in').type==='submit')return;ev.preventDefault();upMode(false);go(false)});
   $('au-pw2').addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();go(true)}});
   $('outBtn').addEventListener('click',function(){clearTimeout(timer);var done=function(){location.reload()};
     var d=snap(),s=sig(d);(ready&&role&&s!==last?store.save(role,d,remind):Promise.resolve()).then(function(){return store.signOut()}).then(done,done)});
-  store.session().then(function(u){if(u)enter()},function(){});
+  store.session().then(function(u){if(u){enter();return}if(location.hash==='#check'){var h=$('fc-h');if(h&&h.scrollIntoView)h.scrollIntoView({block:'start'})}},function(){});
 })();
 </script>
 <script>/* Phones can hold an old page: check for a newer build and offer it. */
-(function(){var B='Dec 28, 11:17 PM',last=0,bar=null;
+(function(){var B='Dec 29, 11:03 AM',last=0,bar=null;
   function show(){if(bar)return;bar=document.createElement('div');bar.setAttribute('role','status');bar.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--ink,#111);color:var(--bg,#fff);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));display:flex;gap:12px;align-items:center;justify-content:center;font-size:15px';
     var t=document.createElement('span');t.textContent='New version';var b=document.createElement('button');b.type='button';b.className='btn';b.textContent='Refresh';b.onclick=function(){location.replace(location.pathname+'?v='+Date.now())};var l=document.createElement('button');l.type='button';l.className='btn';l.textContent='Later';l.onclick=function(){bar.remove();bar=null;last=Date.now()+540000};bar.appendChild(t);bar.appendChild(b);bar.appendChild(l);document.body.appendChild(bar)}
   function check(){if(Date.now()-last<60000)return;last=Date.now();try{fetch(location.pathname+'?b='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){var m=/var B='([^']+)',last=0/.exec(t);if(m&&m[1]!==B)show()},function(){})}catch(e){}}
