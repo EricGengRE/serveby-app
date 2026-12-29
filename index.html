@@ -188,7 +188,7 @@ body.newpw nav.tabs,body.newpw main,body.newpw footer,body.newpw #p-role,body.ne
 </div></header>
 
 <section id="p-auth" class="wrap" hidden>
-  <div id="au-hero"><p class="hero-h">Lease and deal dates, on time.</p><p class="small muted">Agents: every client lease, one list.</p><p class="small muted">Landlords: rent increase dates, reminders.</p></div>
+  <div id="au-hero"><p class="hero-h">Lease and deal dates, on time.</p><p class="small muted">Agents: every client lease, one list.</p><p class="small muted">Landlords: rent increase dates. First unit free.</p></div>
   <h1 id="au-h">Sign in</h1>
   <form id="authForm" class="authbox panel">
     <label>Email<input id="au-email" type="email" autocomplete="email" required></label>
@@ -236,6 +236,7 @@ body.newpw nav.tabs,body.newpw main,body.newpw footer,body.newpw #p-role,body.ne
     <span class="small muted">Files kept. Cancel anytime.</span>
     <div id="pay-msg" class="note" hidden></div>
     <div class="btns"><a class="btn pri" id="pay-go" href="#">Subscribe</a><button class="btn" id="pay-check" type="button">Paid already</button></div>
+    <div id="pay-free" hidden><span class="small muted">One unit stays free.</span><div class="btns" style="margin-top:8px"><button class="btn" id="pay-keep-btn" type="button">Keep one unit</button></div><div id="pay-keep" class="btns" style="margin-top:8px" hidden></div></div>
   </div>
 </section>
 
@@ -350,7 +351,7 @@ body.newpw nav.tabs,body.newpw main,body.newpw footer,body.newpw #p-role,body.ne
     
     <div class="plans">
       <div class="panel plan"><span class="label">Agents</span><h2>Solo</h2><div class="price num">$29<span class="small muted"> / month</span></div><ul class="small"><li>30 days free</li><li>25 active files</li><li>Unlimited deal rollouts</li><li>Renewal report for owners</li><li>Condo and own-use dates</li></ul></div>
-      <div class="panel plan"><span class="label">Small landlords</span><h2>Owner</h2><div class="price num">$9<span class="small muted"> / month</span></div><ul class="small"><li>30 days free</li><li>Serve-by dates per unit</li><li>Service record per unit</li><li>Break-even check</li><li>Condo and own-use dates</li></ul></div>
+      <div class="panel plan"><span class="label">Small landlords</span><h2>Owner</h2><div class="price num">$9<span class="small muted"> / month</span></div><ul class="small"><li>First unit free</li><li>30 days free, all units</li><li>Serve-by dates per unit</li><li>Service record per unit</li><li>Break-even check</li><li>Condo and own-use dates</li></ul></div>
     </div>
     </section>
 </div></main>
@@ -1234,7 +1235,7 @@ $('detail').addEventListener('change',function(e){var t=e.target,u=units.filter(
   if(t.id==='ow-day')u.rentDay=+t.value;
   var gi=$('ow-given'),g=gi&&gi.value?parse(gi.value):TODAY,k=$('ow-kv'),en=$('ow-ends'),er=$('ow-err');ownGiven[u.id]=iso(g);ownErr={id:0,t:''};
   if(k)k.innerHTML=ownKv(u,g);if(en)en.value=iso(ownDates(u,g).earliest);if(er)er.textContent=''});
-$('addBtn').addEventListener('click',function(){var f=$('addForm');f.hidden=!f.hidden;if(!f.hidden){if((window.SBKEYS||{}).dropbox)dbxLib().catch(function(){});if((window.SBKEYS||{}).gdrive)gdrLib().catch(function(){});f.innerHTML='<form class="grid" id="newUnit"><label>Address<input id="n-addr" required></label><label>Monthly rent<input id="n-rent" type="number" min="1" step="0.01" required></label><label>Lease started<input id="n-start" type="date" required></label>'+(window.SBROLE==='landlord'?'':'<label>Client<select id="n-side" required><option value="">Choose</option><option value="landlord">Landlord</option><option value="tenant">Tenant</option></select></label>')+'</form><details class="more" style="margin-top:10px"><summary>More</summary><div class="bd2"><div class="grid"><label>Tenant<input id="n-tenant"></label><label>Term ends<input id="n-end" type="date"></label><label>Last increase<input id="n-eff" type="date"></label><label>Rent control<select id="n-exempt"><option value="n">Controlled</option><option value="y">Exempt (after Nov 15, 2018)</option><option value="">Not sure</option></select></label><label>Email notices agreed<select id="n-email"><option value="">No</option><option value="y">Yes</option></select></label></div></div></details><div class="btns" style="margin-top:10px"><button class="btn pri" id="n-save">Add</button><button class="btn" id="pl-open" type="button">Paste a list</button><button class="btn" id="pl-file" type="button">Add from files</button>'+((window.SBKEYS||{}).dropbox?'<button class="btn" id="pl-dbx" type="button">Dropbox</button>':'')+((window.SBKEYS||{}).gdrive?'<button class="btn" id="pl-gdr" type="button">Google Drive</button>':'')+'<button class="btn" id="pl-photo" type="button">Lease photos</button><button class="btn" id="fold-connect" type="button" hidden>Connect folder</button><input type="file" id="pl-pick" accept=".pdf,.csv,.tsv,.txt,application/pdf,text/csv,text/plain,image/*" multiple hidden><input type="file" id="pl-cam" accept="image/*" multiple hidden></div><div id="pl-status" class="small muted" style="margin-top:6px" aria-live="polite"></div><div id="pl-box" hidden style="margin-top:10px"><label class="small muted" for="pl-text">One unit per line: address, rent, start date</label><textarea id="pl-text" rows="5" style="width:100%;font:inherit;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:4px"></textarea><div class="btns" style="margin-top:6px"><button class="btn" id="pl-read" type="button">Preview</button></div></div><div id="pl-out"></div>';var fc=$('fold-connect');if(fc)fc.hidden=!foldOk()||!!fold.h;if(fc&&!fc.hidden)$('pl-status').innerHTML='<span id="fold-hint">Connect folder: click it once, then Open.</span>';if(!foldOk()&&window.innerWidth<=860)$('pl-status').textContent='Photos: first 3 pages of the lease.';if(!foldOk()&&window.innerWidth>860)$('pl-status').textContent='Connect folder: Chrome or Edge on a computer.'}});
+$('addBtn').addEventListener('click',function(){var f=$('addForm');f.hidden=!f.hidden;if(!f.hidden){if((window.SBKEYS||{}).dropbox)dbxLib().catch(function(){});if((window.SBKEYS||{}).gdrive)gdrLib().catch(function(){});f.innerHTML=(window.SBfreeCap&&window.SBio.openUnits()>=1?'<p class="note" id="n-free" style="margin-bottom:10px">First unit free. More units: $9 a month.</p>':'')+'<form class="grid" id="newUnit"><label>Address<input id="n-addr" required></label><label>Monthly rent<input id="n-rent" type="number" min="1" step="0.01" required></label><label>Lease started<input id="n-start" type="date" required></label>'+(window.SBROLE==='landlord'?'':'<label>Client<select id="n-side" required><option value="">Choose</option><option value="landlord">Landlord</option><option value="tenant">Tenant</option></select></label>')+'</form><details class="more" style="margin-top:10px"><summary>More</summary><div class="bd2"><div class="grid"><label>Tenant<input id="n-tenant"></label><label>Term ends<input id="n-end" type="date"></label><label>Last increase<input id="n-eff" type="date"></label><label>Rent control<select id="n-exempt"><option value="n">Controlled</option><option value="y">Exempt (after Nov 15, 2018)</option><option value="">Not sure</option></select></label><label>Email notices agreed<select id="n-email"><option value="">No</option><option value="y">Yes</option></select></label></div></div></details><div class="btns" style="margin-top:10px"><button class="btn pri" id="n-save">Add</button><button class="btn" id="pl-open" type="button">Paste a list</button><button class="btn" id="pl-file" type="button">Add from files</button>'+((window.SBKEYS||{}).dropbox?'<button class="btn" id="pl-dbx" type="button">Dropbox</button>':'')+((window.SBKEYS||{}).gdrive?'<button class="btn" id="pl-gdr" type="button">Google Drive</button>':'')+'<button class="btn" id="pl-photo" type="button">Lease photos</button><button class="btn" id="fold-connect" type="button" hidden>Connect folder</button><input type="file" id="pl-pick" accept=".pdf,.csv,.tsv,.txt,application/pdf,text/csv,text/plain,image/*" multiple hidden><input type="file" id="pl-cam" accept="image/*" multiple hidden></div><div id="pl-status" class="small muted" style="margin-top:6px" aria-live="polite"></div><div id="pl-box" hidden style="margin-top:10px"><label class="small muted" for="pl-text">One unit per line: address, rent, start date</label><textarea id="pl-text" rows="5" style="width:100%;font:inherit;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:4px"></textarea><div class="btns" style="margin-top:6px"><button class="btn" id="pl-read" type="button">Preview</button></div></div><div id="pl-out"></div>';var fc=$('fold-connect');if(fc)fc.hidden=!foldOk()||!!fold.h;if(fc&&!fc.hidden)$('pl-status').innerHTML='<span id="fold-hint">Connect folder: click it once, then Open.</span>';if(!foldOk()&&window.innerWidth<=860)$('pl-status').textContent='Photos: first 3 pages of the lease.';if(!foldOk()&&window.innerWidth>860)$('pl-status').textContent='Connect folder: Chrome or Edge on a computer.'}});
 function mkUnit(o){var side=o.side||'landlord';return {id:nextId++,addr:o.addr,tenant:o.tenant||'Tenant',landlord:'You',agent:'You',rent:+o.rent,leaseStart:o.start,lastEffective:o.eff||o.start,side:side,history:[],termEnd:o.end||(side==='tenant'?iso(addDays(addMonths(parse(o.start),12),-1)):null),exempt:o.exempt,email:!!o.email,tmail:o.tmail||'',mails:o.mails||[],decision:null,stage:'PLANNED',proof:false,log:[]}}
 /* Paste a list: one unit per line, cells split by tab or comma. */
 var PLM={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
@@ -1457,7 +1458,7 @@ function fcRun(){var dv=$('fc-date').value,rv=$('fc-rent').value.trim(),ex=$('fc
   h='<div class="kv"><div><span class="label">Serve '+(ex?'N2':'N1')+' by</span><b class="num" id="fc-by">'+fmt(r.serveBy)+'</b><span class="small muted" id="fc-mail">'+(r.mail?'By mail: '+fmt(r.mail).slice(4,-6):'Mail: too late')+'</span></div><div><span class="label">New rent from</span><b class="num" id="fc-from">'+fmt(r.effective).slice(4)+'</b></div><div id="fc-cap"><span class="label">New rent, max</span>'+cap+'</div>'+(nr?'<div id="fc-worth"><span class="label">Worth</span><b class="num">'+money(round2((nr-rent)*12))+'</b><span class="small muted">per year</span></div>':'')+'</div>';
   if(r.late)h+='<p class="note warn" id="fc-late">Earliest was '+fmt(r.anniv).slice(4)+'. '+(r.months>12?'Missed years cannot be added.':'Delay: '+r.months+(r.months===1?' month':' months')+(nr?', '+money(round2((nr-rent)*r.months)):'')+'.')+'</p>'+(r.alt?'<p class="small" id="fc-alt">'+fmt(r.alt.effective).slice(4)+' still works if served by '+fmt(r.alt.serveBy).slice(0,-6)+', not by mail.</p>':'');
   for(yy=TODAY.getUTCFullYear();yy<=TODAY.getUTCFullYear()+2;yy++)if(GUIDE[yy]!=null)gl.push(GUIDE[yy]+'% for '+yy);
-  h+='<div class="btns"><button class="btn pri" type="button" id="fc-go">Start trial</button></div><p class="small muted" id="fc-pitch">Reminders before each date. 30 days free, no card.</p>'
+  h+='<div class="btns"><button class="btn pri" type="button" id="fc-go">Start free</button></div><p class="small muted" id="fc-pitch">Reminders before each date. First unit free, no card.</p>'
     +'<details class="more inr"><summary>Rules</summary><div class="bd2"><ul class="small rules" id="fc-rules"><li>12 months since the last increase, or since move-in (RTA s. 119).</li><li>90 days of written notice on the Board form (s. 116).</li><li>Serve-by date here: the last Friday before the 90-day mark.</li><li>Mail counts 5 days later (s. 191).</li><li>Late notice: the next month-date that still leaves 90 days.</li><li>Guideline: '+gl.join(', ')+'.</li><li>Missed years cannot be added later.</li><li>First occupied after Nov 15, 2018: no cap, form N2 (s. 6.1).</li></ul></div></details><p class="small muted" id="fc-fine">Dates only. Not legal advice.</p>';
   out.innerHTML=h;out.hidden=false;$('fc-btn').classList.remove('pri')}
 if($('fcForm')){$('fcForm').addEventListener('submit',function(e){e.preventDefault();fcRun()});
@@ -1985,7 +1986,9 @@ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.c
   if(a==='delno'){mDel[kind]=false;manageOne(kind,true);return}
   if(a==='delyes'){mDel[kind]=false;if(kind==='radar'){var i=S.units.indexOf(r);if(i>=0)S.units.splice(i,1);S.open(S.units[0]?S.units[0].id:0)}else{var j=files.indexOf(r);if(j>=0)files.splice(j,1);var f=files.filter(function(x){return x.kind===kind})[0];sel[kind]=f?f.id:0;rerender(kind)}manageAll(true)}});
 if(window.MutationObserver)Object.keys(DET).forEach(function(k){var el=$(DET[k]);if(el)new MutationObserver(function(){if(!el.querySelector('.manage'))manageOne(k,true)}).observe(el,{childList:true})});
-window.SBio={exportAll:exportAll,importAll:importAll};
+function llOpen(){return S.units.filter(function(u){return !u.closed&&u.side!=='tenant'})}
+window.SBio={exportAll:exportAll,importAll:importAll,openUnits:function(){return llOpen().length},openList:function(){return llOpen().map(function(u){return {id:u.id,addr:String(u.addr||'')}})},
+  keepOne:function(id){var n=0;if(!llOpen().some(function(u){return u.id===id}))return 0;llOpen().forEach(function(u){if(u.id!==id){u.closed=true;u.history=u.history||[];u.history.push({d:iso(T),t:'File closed. Free plan: one unit.'});n++}});if(n){S.open(id);refresh()}return n}};
 window.SBdue=function(){var o=[],lim=iso(addDays(T,400)),ll=(window.SBROLE==='landlord');function put(x,w,k,i){if(x&&x.d&&x.d<=lim){var e={d:x.d,t:String(x.t||'').replace(/<[^>]+>/g,'').slice(0,120),w:String(w||'').slice(0,80),h:x.hard?1:0,k:k,i:String(i)};if(x.a&&!x.p&&x.a!=='opn'){e.a=x.a;if(x.arg!=null)e.g=String(x.arg)}o.push(e)}}
   S.units.forEach(function(u){if((u.closed&&!S.closedDue(u))||(ll&&u.side==='tenant'))return;llDeadlines(u,true).forEach(function(x){if(x.q||x.r)return;if(x.a==='corp'&&!x.hard)x={d:iso(addDays(T,1)),t:x.t,a:x.a};put(x,u.addr,'u',u.id)})});
   if(S.vhtOn()&&S.vhtDue())put({d:iso(S.vhtDue()),t:ll?'Vacant home tax declaration':'Vacant home tax: owners declare',hard:1,a:'vht',arg:String(S.vhtYear())},'Toronto units','a',1);
@@ -2118,23 +2121,28 @@ window.SBPAY={agent:'https://buy.stripe.com/test_fZufZhdJZ6AH3Wg7OSgw000',landlo
     return u+(u.indexOf('?')<0?'?':'&')+'client_reference_id='+encodeURIComponent(m.id)+'&locked_prefilled_email='+encodeURIComponent(m.email||'')}
   function portal(){var m=store.me?store.me():null;return PAY.portal+(m&&m.email?'?prefilled_email='+encodeURIComponent(m.email):'')}
   function left(){return plan?Math.ceil((new Date(plan.trial_ends).getTime()-Date.now())/864e5):0}
+  function openN(){try{return window.SBio.openUnits()}catch(e){return 99}}
+  function freeOk(){return role==='landlord'&&openN()<=1}
   function allowed(){if(!plan||!plan.on||!role||!PAY[role])return true;if(left()>0)return true;
-    return !!plan.paid&&(plan.plan==='agent'||role==='landlord')}
+    if(plan.paid&&(plan.plan==='agent'||role==='landlord'))return true;return freeOk()}
+  function keepUi(on){var bx=$('pay-free'),k=$('pay-keep');if(!bx||!k)return;bx.hidden=!on;if(!on){k.hidden=true;return}
+    k.textContent='';window.SBio.openList().forEach(function(u){var x=document.createElement('button');x.className='btn';x.type='button';x.setAttribute('data-keep',u.id);x.textContent=u.addr;k.appendChild(x)})}
   function payMsg(t){var m=$('pay-msg');m.textContent=t;m.hidden=!t}
-  function gate(){var rb=$('roleBtn'),lock=!!(plan&&plan.on&&plan.paid&&role);if(rb&&role){rb.disabled=lock;rb.textContent=(role==='landlord'?'Landlord':'Agent')+(lock?'':' \u00b7 switch')}
+  function gate(){var rb=$('roleBtn'),lock=!!(plan&&plan.on&&plan.paid&&role);window.SBfreeCap=!!(plan&&plan.on&&role==='landlord'&&!plan.paid&&left()<=0);if(rb&&role){rb.disabled=lock;rb.textContent=(role==='landlord'?'Landlord':'Agent')+(lock?'':' \u00b7 switch')}
     if(lock&&(plan.plan==='agent'||plan.plan==='landlord')&&role!==plan.plan){window.SBrole.set(plan.plan);return}
-    var open=allowed();b.classList.toggle('paying',!open);$('p-pay').hidden=open;
-    if(!open){$('pay-title').textContent=plan.paid?'Agent plan needed':'Trial ended';$('pay-plan').textContent=price(role);$('pay-go').href=link(role);window.scrollTo(0,0)}
+    var open=allowed(),was=!b.classList.contains('paying');b.classList.toggle('paying',!open);$('p-pay').hidden=open;
+    if(!open){var fr=role==='landlord'&&!plan.paid;$('pay-title').textContent=plan.paid?'Agent plan needed':fr?'2 units or more':'Trial ended';$('pay-plan').textContent=price(role);$('pay-go').href=link(role);keepUi(fr);if(was)window.scrollTo(0,0)}
     var ub=$('upBtn');if(ub)ub.hidden=!(lock&&plan.plan==='landlord'&&PAY.portal);var cb=$('cancelBtn');if(cb)cb.hidden=!(lock&&PAY.portal);
     var pb=$('planBtn');if(!pb)return;if(!plan||!plan.on||!role||!PAY[role]){pb.hidden=true;return}
     pb.hidden=false;var d=left();
-    pb.textContent=plan.paid?'Plan: '+(plan.plan==='agent'?'Agent':'Landlord'):(d>0?'Trial: '+d+(d===1?' day':' days')+' left':'Subscribe')}
+    var fp=!plan.paid&&freeOk();if(!fp)pb.dataset.go='';
+    pb.textContent=plan.paid?'Plan: '+(plan.plan==='agent'?'Agent':'Landlord'):fp?(pb.dataset.go?'Subscribe':'Plan: Free'):(d>0?'Trial: '+d+(d===1?' day':' days')+' left':'Subscribe')}
   function getPlan(fresh){return (store.plan?store.plan(fresh):Promise.resolve(null)).then(function(p){plan=p;gate();return p})}
   function remUi(){var x=$('remBtn');if(x)x.textContent='Email reminders: '+(remind?'on':'off')}
   function say(t,bad){var m=$('au-msg');m.textContent=t;m.className='note'+(bad?' red':' ok');m.hidden=!t}
   function state(t){$('saveState').textContent=t}
   function snap(){var o=JSON.parse(window.SBio.exportAll());return {v:1,units:o.units,files:o.files,prefs:o.prefs||{}}}
-  function flush(){if(!ready||busy||!role)return;var d=snap(),s=sig(d);if(s===last)return;busy=true;state('Saving');
+  function flush(){if(!ready||busy||!role)return;if(plan&&plan.on&&!plan.paid)gate();var d=snap(),s=sig(d);if(s===last)return;busy=true;state('Saving');
     store.save(role,d,remind).then(function(){last=s;busy=false;state('Saved');if(sig(snap())!==last)queue()},function(){busy=false;state('Not saved. Check your connection')})}
   function queue(){clearTimeout(timer);timer=setTimeout(flush,1200)}
   ['click','change','input'].forEach(function(ev){document.addEventListener(ev,function(){if(ready)queue()},true)});
@@ -2167,7 +2175,10 @@ window.SBPAY={agent:'https://buy.stripe.com/test_fZufZhdJZ6AH3Wg7OSgw000',landlo
   var up=$('upBtn');if(up)up.addEventListener('click',function(){if(up.dataset.go){up.dataset.go='';up.textContent='Checking';getPlan(true).then(function(p){up.textContent='Upgrade';var n=$('save-note');if(p&&p.plan==='agent'){if(n)n.hidden=true}else if(n){n.textContent='Still on Landlord. Try again in a minute.';n.hidden=false}});return}
     var n=$('save-note');if(n){n.textContent='Stripe emails you a link. Choose Agent there. Then press Done here.';n.hidden=false}up.dataset.go='1';up.textContent='Done';window.open(portal(),'_blank','noopener')});
   var cn=$('cancelBtn');if(cn)cn.addEventListener('click',function(){var n=$('save-note');if(n){n.textContent='Stripe emails you a link. Cancel there.';n.className='note';n.hidden=false}window.open(portal(),'_blank','noopener')});
-  var pl=$('planBtn');if(pl)pl.addEventListener('click',function(){var u=plan&&plan.paid?portal():link(role);if(u)location.href=u});
+  var pl=$('planBtn');if(pl)pl.addEventListener('click',function(){if(plan&&!plan.paid&&freeOk()&&!pl.dataset.go){var n=$('save-note');if(n){n.textContent='First unit free. More units: $9 a month.';n.className='note';n.hidden=false}pl.dataset.go='1';pl.textContent='Subscribe';return}
+    var u=plan&&plan.paid?portal():link(role);if(u)location.href=u});
+  var kb=$('pay-keep-btn');if(kb)kb.addEventListener('click',function(){var k=$('pay-keep');k.hidden=!k.hidden;payMsg(k.hidden?'':'Pick the unit to keep. The others close. Nothing is deleted.')});
+  var kk=$('pay-keep');if(kk)kk.addEventListener('click',function(e){var x=e.target.closest('[data-keep]');if(!x)return;window.SBio.keepOne(+x.getAttribute('data-keep'));payMsg('');kk.hidden=true;gate();queue()});
   var fg=$('au-forgot');if(fg)fg.addEventListener('click',function(){var e=$('au-email').value.trim();if(!e){say('Enter your email first.',true);return}
     if(!store.reset){say('Not available here.',true);return}say('Sending');
     store.reset(e).then(function(){say('Check your email for a reset link.')},function(err){say(err.message,true)})});
@@ -2216,7 +2227,7 @@ window.SBPAY={agent:'https://buy.stripe.com/test_fZufZhdJZ6AH3Wg7OSgw000',landlo
 })();
 </script>
 <script>/* Phones can hold an old page: check for a newer build and offer it. */
-(function(){var B='Dec 29, 1:41 PM',last=0,bar=null;
+(function(){var B='Dec 29, 1:53 PM',last=0,bar=null;
   function show(){if(bar)return;bar=document.createElement('div');bar.setAttribute('role','status');bar.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--ink,#111);color:var(--bg,#fff);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));display:flex;gap:12px;align-items:center;justify-content:center;font-size:15px';
     var t=document.createElement('span');t.textContent='New version';var b=document.createElement('button');b.type='button';b.className='btn';b.textContent='Refresh';b.onclick=function(){location.replace(location.pathname+'?v='+Date.now())};var l=document.createElement('button');l.type='button';l.className='btn';l.textContent='Later';l.onclick=function(){bar.remove();bar=null;last=Date.now()+540000};bar.appendChild(t);bar.appendChild(b);bar.appendChild(l);document.body.appendChild(bar)}
   function check(){if(Date.now()-last<60000)return;last=Date.now();try{fetch(location.pathname+'?b='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){var m=/var B='([^']+)',last=0/.exec(t);if(m&&m[1]!==B)show()},function(){})}catch(e){}}
