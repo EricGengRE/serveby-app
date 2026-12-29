@@ -155,6 +155,9 @@ body.role-landlord .plans{grid-template-columns:minmax(0,420px)}
 .authbox label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;font-weight:600}
 .authbox input{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
 #p-auth{padding-block:28px 48px}#p-auth h1{margin-bottom:16px}
+#au-hero{margin-bottom:22px}
+#au-hero .hero-h{font-family:var(--display);font-size:1.5rem;font-weight:700;line-height:1.2;margin:0 0 8px;text-wrap:balance}
+#au-hero .small{margin:0}
 #fc-h{margin:28px 0 12px}
 .authbox label.fcx{flex-direction:row;align-items:center;gap:8px;font-weight:400}
 .authbox label.fcx input{padding:0;border:0;width:18px;height:18px;flex:none}
@@ -185,6 +188,7 @@ body.newpw nav.tabs,body.newpw main,body.newpw footer,body.newpw #p-role,body.ne
 </div></header>
 
 <section id="p-auth" class="wrap" hidden>
+  <div id="au-hero"><p class="hero-h">Lease and deal dates, on time.</p><p class="small muted">Agents: every client lease, one list.</p><p class="small muted">Landlords: rent increase dates, reminders.</p></div>
   <h1 id="au-h">Sign in</h1>
   <form id="authForm" class="authbox panel">
     <label>Email<input id="au-email" type="email" autocomplete="email" required></label>
@@ -339,7 +343,7 @@ body.newpw nav.tabs,body.newpw main,body.newpw footer,body.newpw #p-role,body.ne
   <section id="p-office" role="tabpanel" aria-labelledby="t-office" hidden>
     <div class="panel"><div class="hd"><h2>Office view</h2></div>
       <div class="scroll"><table id="officeTbl"></table></div></div>
-    <p class="muted small" style="max-width:65ch">Unproven notices stay here until the served copy is filed.</p>
+    <p class="muted small" style="max-width:65ch">Unproven notices stay here until service is recorded.</p>
   </section>
 
   <section id="p-plans" role="tabpanel" aria-labelledby="t-plans" hidden>
@@ -347,7 +351,6 @@ body.newpw nav.tabs,body.newpw main,body.newpw footer,body.newpw #p-role,body.ne
     <div class="plans">
       <div class="panel plan"><span class="label">Agents</span><h2>Solo</h2><div class="price num">$29<span class="small muted"> / month</span></div><ul class="small"><li>30 days free</li><li>25 active files</li><li>Unlimited deal rollouts</li><li>Renewal report for owners</li><li>Condo and own-use dates</li></ul></div>
       <div class="panel plan"><span class="label">Small landlords</span><h2>Owner</h2><div class="price num">$9<span class="small muted"> / month</span></div><ul class="small"><li>30 days free</li><li>Serve-by dates per unit</li><li>Service record per unit</li><li>Break-even check</li><li>Condo and own-use dates</li></ul></div>
-      <div class="panel plan"><span class="label">Brokerages</span><h2>Office</h2><div class="price num">$12<span class="small muted"> / agent / month</span></div><ul class="small"><li>Office view</li><li>Open lockboxes and missing proofs</li><li>Export for file review</li></ul></div>
     </div>
     </section>
 </div></main>
@@ -660,7 +663,7 @@ function rollout(o){
       add(addDays(end,-106),'Renewal follow-up','No answer yet? Prepare the N1 anyway if the owner wants an increase.');
       add(c.review,'Review: rent increase','Comps, rent control, owner instruction.');
       add(c.serveBy,'N1 SERVE-BY','Mail it by '+fmt(c.mail)+' if mailing. Effective '+fmt(c.effective)+'.',true);
-      add(c.statutory,'N1 served? Proof filed?','Legal last day. Served copy on file.',true);
+      add(c.statutory,'N1 served? Recorded?','Legal last day. Keep the served copy.',true);
       add(addDays(a,10),'Lease to condo corporation','Condo units. 10 days from signing.',true);
       add(addMonths(s,12),'Deposit interest due to the tenant','Yearly on the anniversary.');
     } else {
@@ -695,16 +698,16 @@ var units=[
  {id:1,addr:'88 Harbourline St #1204',tenant:'Noor A.',landlord:'T. Okafor',agent:'Priya N.',rent:2650,lastEffective:eff(4),termEnd:iso(addDays(fom(4),-1)),exempt:false,email:true,tmail:'noor.a@example.com',decision:'INCREASE',stage:'DRAFTED',proof:false,log:[]},
  {id:2,addr:'301 Marlowe Ave #2210',tenant:'Ben and Cleo R.',landlord:'M. Vasquez',agent:'Marco D.',rent:3100,lastEffective:eff(2),termEnd:iso(addDays(fom(2),-1)),exempt:false,email:false,decision:null,stage:'PLANNED',proof:false,log:[]},
  {id:3,addr:'45 Quayside Cres #903',tmail:'imani.w@example.com',tenant:'Imani W.',landlord:'S. and J. Leclerc',agent:'Priya N.',rent:2380,lastEffective:eff(7),termEnd:iso(addDays(fom(7),-1)),exempt:false,email:true,decision:null,stage:'PLANNED',proof:false,log:[]},
- {id:4,addr:'7 Linden Row #318',tenant:'Arjun P.',landlord:'H. Brandt',agent:'Lena K.',rent:2900,lastEffective:eff(3),termEnd:null,exempt:false,email:true,decision:'INCREASE',stage:'SERVED',proof:true,log:[{date:iso(addDays(TODAY,-12)),method:'Email (consent on file)',to:'Arjun P.'}]},
+ {id:4,addr:'7 Linden Row #318',tenant:'Arjun P.',landlord:'H. Brandt',agent:'Lena K.',rent:2900,lastEffective:eff(3),termEnd:null,exempt:false,email:true,decision:'INCREASE',stage:'SERVED',proof:true,log:[{date:iso(addDays(TODAY,-12)),method:'Email (consent recorded)',to:'Arjun P.'}]},
  {id:5,addr:'150 Bellweather Rd #1601',tenant:'Sofia M.',landlord:'K. Tanaka',agent:'Lena K.',rent:3450,lastEffective:eff(9),termEnd:iso(addDays(fom(9),-1)),exempt:true,email:true,decision:'HOLD',stage:'PLANNED',proof:false,log:[]},
  {id:6,addr:'22 Carding Mill Way #1105',tenant:'Felix O.',landlord:'T. Okafor',agent:'Marco D.',rent:2725,lastEffective:eff(5),termEnd:iso(addDays(fom(5),-1)),exempt:false,email:false,decision:'INCREASE',stage:'PLANNED',proof:false,log:[]}
 ];
 units.forEach(function(u,i){u.leaseStart=iso(addMonths(parse(u.lastEffective),-12*[0,0,0,4,0,0][i]))});
 units.forEach(function(u){u.side='landlord';u.history=[]});
 function ago(n){return iso(addDays(TODAY,-n))}
-(function(){var c4=cycle(units[3],TODAY);units[3].log=[{date:iso(c4.statutory),method:'Email (consent on file)',to:'Arjun P.',buffer:0,eff:iso(c4.effective)}];
+(function(){var c4=cycle(units[3],TODAY);units[3].log=[{date:iso(c4.statutory),method:'Email (consent recorded)',to:'Arjun P.',buffer:0,eff:iso(c4.effective)}];
 units[0].history=[{d:ago(20),t:'Owner instructed: increase at the guideline. N1 to prepare'}];
-units[3].history=[{d:ago(40),t:'Owner instructed: increase at the guideline'},{d:iso(c4.statutory),t:'N1 served and proof filed'}];
+units[3].history=[{d:ago(40),t:'Owner instructed: increase at the guideline'},{d:iso(c4.statutory),t:'N1 served and recorded'}];
 units[4].history=[{d:ago(40),t:'Review recommended: hold'},{d:ago(33),t:'Owner decided: hold this year'}];
 units[5].history=[{d:ago(45),t:'Owner instructed: increase'},{d:ago(30),t:'Owner changed to: hold'},{d:ago(6),t:'Owner instructed: increase at the guideline'}];})();
 units.push({id:7,side:'tenant',addr:'9 Tannery Row #2204',tenant:'Dana K.',landlord:'not your client',agent:'Priya N.',rent:2250,lastEffective:eff(6),leaseStart:eff(6),termEnd:iso(addDays(fom(6),-1)),exempt:false,email:true,decision:null,stage:'PLANNED',proof:false,log:[],history:[]});
@@ -849,15 +852,15 @@ function recPairs(u){var f=function(x){return x?fmt(parse(x)).slice(4):''},ll=(w
   if(u.own)L('Own-use notice','Given '+f(u.own.given)+'. Move-out '+f(u.own.ends)+'. '+(u.own.paid?'One month paid':ownOwed(u.own)?'One month owed':'Nothing owed'));
   if(u.board&&u.board.hearing)L('Board hearing',f(u.board.hearing)+(u.board.no?', file '+u.board.no:''));
   return o}
-function recNotes(u){var n=u.exempt===true?'N2':'N1';return (u.log||[]).map(function(g){return fmt(parse(g.date)).slice(4)+': '+n+' served, '+g.method+(g.to?', to '+g.to:'')+(g.eff?'. New rent from '+fmt(parse(g.eff)).slice(4):'')+(g.file?'. Copy: '+g.file:'')})}
+function recNotes(u){var n=u.exempt===true?'N2':'N1';return (u.log||[]).map(function(g){return fmt(parse(g.date)).slice(4)+': '+n+' served, '+g.method+(g.to?', to '+g.to:'')+(g.eff?'. New rent from '+fmt(parse(g.eff)).slice(4):'')+(g.file?'. File name: '+g.file:'')})}
 function recHist(u){return (u.history||[]).map(function(x){return fmt(parse(x.d)).slice(4)+': '+x.t})}
 function recText(u){var o=['File record',u.addr,fmt(TODAY).slice(4),''],n=recNotes(u),h=recHist(u);
   recPairs(u).forEach(function(p){o.push(p[0]+': '+p[1])});
   var lg=recLed(u);if(lg.length){o.push('','Rent ledger');lg.forEach(function(x){o.push('- '+x)})}
-  o.push('','Notices served');if(n.length)n.forEach(function(x){o.push('- '+x)});else o.push('None on file');
+  o.push('','Notices served');if(n.length)n.forEach(function(x){o.push('- '+x)});else o.push('None recorded');
   o.push('','History');if(h.length)h.forEach(function(x){o.push('- '+x)});else o.push('None');
   o.push('','From ServeBy. A record of what was entered. Not legal advice.');return o.join('\n')}
-function recHtml(u){var n=recNotes(u),h=recHist(u),row=function(a,b){return '<div class="tl"><span class="d" style="font-weight:400;color:var(--muted)">'+esc(a)+'</span><span class="t"><b>'+esc(b)+'</b></span></div>'},li=function(a){return a.length?'<ul class="small rules">'+a.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul>':'<p class="small muted" style="margin:0">None on file</p>'};
+function recHtml(u){var n=recNotes(u),h=recHist(u),row=function(a,b){return '<div class="tl"><span class="d" style="font-weight:400;color:var(--muted)">'+esc(a)+'</span><span class="t"><b>'+esc(b)+'</b></span></div>'},li=function(a){return a.length?'<ul class="small rules">'+a.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul>':'<p class="small muted" style="margin:0">None recorded</p>'};
   return '<div id="rec-box"><div class="btns"><button class="btn pri" data-act="recsend">Send</button><button class="btn" data-act="reccopy">Copy</button><button class="btn" data-act="recprint">Print</button><button class="btn" data-act="rec">Close</button></div><p class="small muted" id="rec-note" aria-live="polite" style="margin:6px 0 0"></p>'
     +'<div id="rec-body" style="margin-top:10px"><h3 style="margin:0 0 2px">File record</h3><p class="small muted" style="margin:0 0 10px">'+esc(u.addr)+' \u00b7 '+fmt(TODAY).slice(4)+'</p><div class="timeline">'+recPairs(u).map(function(p){return row(p[0],p[1])}).join('')+'</div>'+(recLed(u).length?'<p class="label" style="margin:14px 0 6px">Rent ledger</p>'+li(recLed(u)):'')+'<p class="label" style="margin:14px 0 6px">Notices served</p>'+li(n)+'<p class="label" style="margin:14px 0 6px">History</p>'+li(h)+'<p class="small muted" style="margin:14px 0 0">From ServeBy. A record of what was entered. Not legal advice.</p></div></div>'}
 function boardHtml(u){if(u.side==='tenant')return '';var bd=u.board||{},late=bd.hearing&&parse(bd.hearing)<TODAY;
@@ -878,7 +881,7 @@ function renderRadar(){
   else if(window.SBsort==='rent')cs.sort(function(a,b){return (b.u.rent||0)-(a.u.rent||0)});
   var n=function(s){return cs.filter(function(x){return x.c.status===s}).length};
   var unproved=cs.filter(function(x){return x.u.stage==='DRAFTED'&&!x.u.proof}).length;
-  $('counts').innerHTML='<span class="chip red num">'+(n('missed')+n('red'))+' now</span><span class="chip warn num">'+n('soon')+' due within 30 days</span><span class="chip num">'+unproved+' not served yet</span><span class="chip ok num">'+n('served')+' served and filed</span>';
+  $('counts').innerHTML='<span class="chip red num">'+(n('missed')+n('red'))+' now</span><span class="chip warn num">'+n('soon')+' due within 30 days</span><span class="chip num">'+unproved+' not served yet</span><span class="chip ok num">'+n('served')+' served and recorded</span>';
   $('rows').innerHTML=cs.map(function(x){var L=LABEL[x.c.status];
     return '<button class="row" data-id="'+x.u.id+'" aria-current="'+(x.u.id===sel)+'"><span class="addr">'+esc(x.u.addr)+'</span><span class="when num small">'+(x.c.status==='closed'?'Closed file':stillAsk(x.u)?'Still renting?':x.c.status==='tenant'?(x.c.mtm?'Month to month · N1 watch ':'Check in by ')+fmt(x.c.checkIn):x.c.status==='served'?'Effective '+fmt(x.c.effective):x.c.status==='hold'?'Next review '+fmt(x.c.review).slice(4):'Serve by '+fmt(x.c.serveBy))+'</span><span class="small muted">'+esc(x.u.tenant)+' · '+money(x.u.rent)+' · since '+MON[parse(x.u.leaseStart).getUTCMonth()]+' '+parse(x.u.leaseStart).getUTCFullYear()+'</span><span class="when"><span class="chip '+L[1]+'">'+L[0]+'</span></span></button>'}).join('');
   renderDetail();renderOffice();if(window.SBrefresh)window.SBrefresh();
@@ -895,18 +898,18 @@ function renderDetail(){
   h+=stillBox(u);h+=corpBox(u);
   if(c.missed&&u.decision!=='HOLD'&&!stillAsk(u)) h+='<div class="note red">Missed the '+fmt(c.anniv).slice(4)+' window. Earliest increase now '+fmt(c.effective).slice(4)+'.'+(c.forgoneDollars?' About '+money(c.forgoneDollars)+' lost.':'')+'</div>';
   var quiet=c.left>120&&u.stage==='PLANNED'&&u.decision!=='HOLD'&&!c.missed;
-  var nx=(u.stage==='SERVED'&&u.proof)?['Nothing to do. The new rent takes effect '+fmt(c.effective).slice(4)+'.','']:u.decision==='HOLD'?['On hold this year','Next review '+fmt(c.review).slice(4)+'. Serve by '+fmt(c.serveBy)]:u.stage==='DRAFTED'?['Prepare the N1, serve it, then upload the served copy','Serve by '+fmt(c.serveBy)+'. ServeBy does not send the notice.']:quiet?['Nothing due yet','Rent increase dates open '+fmt(addDays(c.serveBy,-120)).slice(4)+', 120 days before the serve-by date']:[((window.SBROLE==='landlord')?'Decide: increase or hold':'Get the owner\'s decision: increase or hold'),'Review by '+fmt(c.review).slice(4)+'. Serve by '+fmt(c.serveBy)];
+  var nx=(u.stage==='SERVED'&&u.proof)?['Nothing to do. The new rent takes effect '+fmt(c.effective).slice(4)+'.','']:u.decision==='HOLD'?['On hold this year','Next review '+fmt(c.review).slice(4)+'. Serve by '+fmt(c.serveBy)]:u.stage==='DRAFTED'?['Prepare the N1, serve it, then record it','Serve by '+fmt(c.serveBy)+'. ServeBy does not send the notice.']:quiet?['Nothing due yet','Rent increase dates open '+fmt(addDays(c.serveBy,-120)).slice(4)+', 120 days before the serve-by date']:[((window.SBROLE==='landlord')?'Decide: increase or hold':'Get the owner\'s decision: increase or hold'),'Review by '+fmt(c.review).slice(4)+'. Serve by '+fmt(c.serveBy)];
   h+='<div class="nextbox'+(c.status==='missed'||c.status==='red'?' red':'')+'"><span class="label">Do this next</span><b>'+nx[0]+'</b>'+(nx[1]?'<span class="small muted">'+nx[1]+'</span>':'')+'</div>'+(undoLL[u.id]&&undoLL[u.id].length?'<div class="btns"><button class="btn" data-act="undo">Undo the last step</button></div>':'');
   var ln=(u.log&&u.log.length)?u.log[u.log.length-1]:(u.prior||null),since=u.rentSince||u.lastEffective,served=u.stage==='SERVED'&&u.proof,up=c.newRent?round2(c.newRent-u.rent):0;
   h+='<div class="kv glance"><div><span class="label">Current rent</span><b class="num">'+money(u.rent)+'</b><span class="small muted">Since '+fmt(parse(since)).slice(4)+'</span></div>'
    +'<div><span class="label">'+(served?'New rent (notice served)':'New rent')+'</span><b class="num">'+(c.newRent?money(c.newRent):c.capped?'Guideline not out yet':'Owner sets the amount')+'</b><span class="small muted">'+(c.newRent?'+'+money(up)+' from '+fmt(c.effective).slice(4):c.capped?'From '+fmt(c.effective).slice(4):'From '+fmt(c.effective).slice(4))+'</span></div>'
    +'<div><span class="label">Last notice given</span><b class="num">'+(ln?fmt(parse(ln.date)).slice(4):'None')+'</b><span class="small muted">'+(ln?esc(ln.method)+(ln.eff?' · from '+fmt(parse(ln.eff)).slice(4):''):'')+'</span></div></div>';
   if(msg) h+='<div class="note warn">'+msg+'</div>';
-  if(u.stage==='SERVED'&&u.proof){var g=u.log[u.log.length-1];h+='<div class="note ok">Served '+esc(g.date)+' by '+esc(g.method)+' to '+esc(g.to)+'. '+(g.file?'File name recorded: '+esc(g.file):'No file name recorded')+'. Keep the served copy yourself.'+(g.buffer>0?' '+g.buffer+' day'+(g.buffer===1?'':'s')+' ahead of the statutory last day.':'')+' Next cycle is scheduled.</div>';
+  if(u.stage==='SERVED'&&u.proof){var g=u.log[u.log.length-1];h+='<div class="note ok">Served '+esc(g.date)+', '+esc(String(g.method||'').charAt(0).toLowerCase()+String(g.method||'').slice(1))+', to '+esc(g.to)+'. '+(g.file?'File name recorded: '+esc(g.file):'No file name recorded')+'. Keep the served copy yourself.'+(g.buffer>0?' '+g.buffer+' day'+(g.buffer===1?'':'s')+' ahead of the statutory last day.':'')+' Next cycle is scheduled.</div>';
     if(g.buffer===0){var cure=addMonths(parse(g.eff),11);h+='<div class="note warn">Served on the legal last day, no buffer. If the count falls short, the increase still stands once paid for 12 months (RTA s. 135.1), ending with the '+MON[cure.getUTCMonth()]+' '+cure.getUTCFullYear()+' rent.</div>'}}
   else if(u.decision==='HOLD'){h+='<div class="note">On hold for this cycle.</div><div class="btns"><button class="btn" data-act="plan">Reopen the decision</button></div>'}
   else if(!quiet){
-    h+='<div class="btns">'+(u.stage==='PLANNED'?'<button class="btn pri" data-act="draft">'+((window.SBROLE==='landlord')?'I will increase':'Record: owner said increase')+'</button><button class="btn" data-act="hold">'+((window.SBROLE==='landlord')?'Hold this year':'Owner said hold')+'</button>':'<button class="btn pri" data-act="file">File the served copy</button><button class="btn" data-act="say">I sent it</button>')+'</div>';
+    h+='<div class="btns">'+(u.stage==='PLANNED'?'<button class="btn pri" data-act="draft">'+((window.SBROLE==='landlord')?'I will increase':'Record: owner said increase')+'</button><button class="btn" data-act="hold">'+((window.SBROLE==='landlord')?'Hold this year':'Owner said hold')+'</button>':'<button class="btn pri" data-act="file">Record service</button><button class="btn" data-act="say">I sent it</button>')+'</div>';
     if(u.stage==='DRAFTED')h+='<div id="n1sheet"><span class="label">Figures for the N1 form</span><div class="timeline" style="margin-top:6px">'+[['To (tenants, as on the lease)',esc(u.tenant)],['Rental unit',esc(u.addr)],['Rent increases on',fmt(c.effective).slice(4)],['New rent',c.newRent?money(c.newRent)+' a month':'Amount set by the owner (exempt unit)'],['Increase',c.newRent?money(round2(c.newRent-u.rent))+' a month, '+c.guideline+'%':'From the owner\'s written instruction'],['Serve no later than',fmt(c.serveBy)+(u.email?'':' · by hand, under the door, or mail posted by '+fmt(c.mail).slice(4))]].map(function(r){return '<div class="tl"><span class="d" style="font-weight:400;color:var(--muted)">'+r[0]+'</span><span class="t"><b>'+r[1]+'</b></span></div>'}).join('')+'</div></div>'+n1Box(u);
     h+='<div id="fileForm" hidden><form class="grid"><label>Date served<input type="date" id="f-date" value="'+iso(TODAY)+'"></label><label>Method<select id="f-method"><option>By hand</option><option>Under the door</option><option>Mail</option><option>Email</option></select></label><label>Email notices agreed<select id="f-consent"><option value="y"'+(u.email?' selected':'')+'>Yes</option><option value=""'+(u.email?'':' selected')+'>No</option></select></label><label>Served copy (PDF or photo)<input type="file" id="f-copy" accept=".pdf,image/*"></label></form><p class="small muted" style="margin-top:6px">Only the file name is recorded. Keep the copy yourself.</p><div class="btns" style="margin-top:10px"><button class="btn pri" data-act="save">Save to the unit file</button></div></div>';
   }
@@ -981,7 +984,7 @@ function n1Fill(u,c,say,sg){var v=n1Vals(u,c,sg);say(sg?'Signing':'Filling');
 function n1Show(doc,u,signed,ink){var box=$('n1-view'),o4=$('n4-view');if(!box)return Promise.resolve();if(o4){o4.hidden=true;o4.innerHTML=''}box.hidden=false;
   var st='width:100%;font:inherit;padding:8px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px',ll=(window.SBROLE==='landlord'),ph=u.llPhone||'';
   if(!ph&&ll){var o=units.filter(function(x){return x.llPhone})[0];if(o)ph=o.llPhone}
-  var top=signed?'<div class="btns" style="margin:10px 0 4px"><button class="btn pri" data-act="n1send">Send</button><button class="btn" data-act="n1save">Download</button><button class="btn" data-act="n1close">Close</button></div><p class="small muted" id="n1-send-note" aria-live="polite">'+(u.email?'Opens your own mail or messages.':'No email consent on file. Email will not count as served.')+'</p>'+toRow(u,'cover','n1-to')+'<p id="n1-mail-row" hidden style="margin:6px 0"><a class="btn" id="n1-mail" href="#" style="text-decoration:none;display:inline-block">Email</a></p>'
+  var top=signed?'<div class="btns" style="margin:10px 0 4px"><button class="btn pri" data-act="n1send">Send</button><button class="btn" data-act="n1save">Download</button><button class="btn" data-act="n1close">Close</button></div><p class="small muted" id="n1-send-note" aria-live="polite">'+(u.email?'Opens your own mail or messages.':'No email consent recorded. Email will not count as served.')+'</p>'+toRow(u,'cover','n1-to')+'<p id="n1-mail-row" hidden style="margin:6px 0"><a class="btn" id="n1-mail" href="#" style="text-decoration:none;display:inline-block">Email</a></p>'
     :'<div class="btns" style="margin:10px 0 8px"><button class="btn" data-act="n1save">Download</button><button class="btn" data-act="n1close">Close</button></div>';
   var sign=signed?'':signHtml(u,'n1sign',ph);
   var vc=view(u);if(!signed&&!(vc.newRent&&vc.newRent>u.rent))sign='<p class="small muted" style="margin:4px 0 10px">Amounts blank. Download to finish.</p>';
@@ -1150,7 +1153,7 @@ function checkN1(u){var nr=+$('tn-rent').value,e=$('tn-eff').value,s=$('tn-serve
 
 function renderOffice(){
   var by={};units.forEach(function(u){var c=cycle(u,TODAY),a=by[u.agent]||(by[u.agent]={n:0,now:0,soon:0,noproof:0,ok:0});a.n++;if(c.status==='missed'||c.status==='red')a.now++;if(c.status==='soon')a.soon++;if(u.stage==='DRAFTED'&&!u.proof)a.noproof++;if(c.status==='served')a.ok++});
-  $('officeTbl').innerHTML='<thead><tr><th>Agent</th><th class="n">Units</th><th class="n">Act now</th><th class="n">Due in 30 days</th><th class="n">Not served yet</th><th class="n">Served and filed</th></tr></thead><tbody>'+Object.keys(by).sort().map(function(k){var a=by[k];return '<tr><td>'+esc(k)+'</td><td class="n">'+a.n+'</td><td class="n">'+(a.now?'<span class="chip red">'+a.now+'</span>':'0')+'</td><td class="n">'+(a.soon?'<span class="chip warn">'+a.soon+'</span>':'0')+'</td><td class="n">'+a.noproof+'</td><td class="n">'+a.ok+'</td></tr>'}).join('')+'</tbody>';
+  $('officeTbl').innerHTML='<thead><tr><th>Agent</th><th class="n">Units</th><th class="n">Act now</th><th class="n">Due in 30 days</th><th class="n">Not served yet</th><th class="n">Served and recorded</th></tr></thead><tbody>'+Object.keys(by).sort().map(function(k){var a=by[k];return '<tr><td>'+esc(k)+'</td><td class="n">'+a.n+'</td><td class="n">'+(a.now?'<span class="chip red">'+a.now+'</span>':'0')+'</td><td class="n">'+(a.soon?'<span class="chip warn">'+a.soon+'</span>':'0')+'</td><td class="n">'+a.noproof+'</td><td class="n">'+a.ok+'</td></tr>'}).join('')+'</tbody>';
 }
 $('rows').addEventListener('click',function(e){var r=e.target.closest('.row');if(!r)return;sel=+r.dataset.id;msg='';renderRadar();if(window.innerWidth<=860)$('detail').scrollIntoView({behavior:'smooth',block:'start'})});
 $('detail').addEventListener('click',function(e){var b=e.target.closest('[data-act]');if(!b)return;e.preventDefault();var u=units.filter(function(x){return x.id===sel})[0],a=b.dataset.act;msg='';
@@ -1213,14 +1216,14 @@ $('detail').addEventListener('click',function(e){var b=e.target.closest('[data-a
   else if(a==='ledmore'){ledMore[u.id]=!ledMore[u.id]}
   else if(a==='bdsave'){var bh=$('bd-date').value,bn=$('bd-no').value.trim().slice(0,40);if(!bh)bdErr={id:u.id,t:'Add the hearing date.'};else{bdErr={id:0,t:''};if(!u.board||u.board.hearing!==bh||(u.board.no||'')!==bn){u.board={hearing:bh,no:bn};hist(u,'Board hearing: '+fmt(parse(bh)).slice(4)+(bn?', file '+bn:''))}}}
   else if(a==='bddone'){delete u.board;bdErr={id:0,t:''};hist(u,'Board hearing cleared')}
-  else if(a==='say'){msg='Still open. Attach the served copy to close it.'}
+  else if(a==='say'){msg='Still open. Record service to close it.'}
   else if(a==='file'){$('fileForm').hidden=false;return}
   else if(a==='save'){var c=cycle(u,TODAY),m=$('f-method').value,sd=$('f-date').value?parse($('f-date').value):TODAY,dd=m==='Mail'?addDays(sd,5):sd;
     var own=!!(n1Doc&&n1Doc.id===u.id&&n1Doc.signed&&!$('f-copy').value);
-    if(!$('f-copy').value&&!own){msg='Attach the served copy first.'}
-    else if(m==='Email'&&!$('f-consent').value){msg='No email consent on file. Serve by hand or mail.'}
-    else if(dd>c.statutory){msg='That is after the statutory last day ('+fmt(c.statutory)+') for an increase on '+fmt(c.effective)+(m==='Mail'?'. Mail counts as served 5 days after posting':'')+'. It cannot be filed for this date.'}
-    else{u.stage='SERVED';u.proof=true;u.log.push({date:iso(dd),method:m+(m==='Email'?' (consent on file)':'')+(m==='Mail'?' (posted '+iso(sd)+')':''),to:u.tenant+(m==='Email'&&u.tmail?' ('+u.tmail+')':''),buffer:daysBetween(dd,c.statutory),eff:iso(c.effective),file:(own?n1Doc.name:($('f-copy').files&&$('f-copy').files[0]?$('f-copy').files[0].name:''))});hist(u,'N1 served and proof filed')}}
+    if(!$('f-copy').value&&!own){msg='Choose the served copy first.'}
+    else if(m==='Email'&&!$('f-consent').value){msg='No email consent recorded. Serve by hand or mail.'}
+    else if(dd>c.statutory){msg='That is after the statutory last day ('+fmt(c.statutory)+') for an increase on '+fmt(c.effective)+(m==='Mail'?'. Mail counts as served 5 days after posting':'')+'. It cannot be recorded for this date.'}
+    else{u.stage='SERVED';u.proof=true;u.log.push({date:iso(dd),method:m+(m==='Email'?' (consent recorded)':'')+(m==='Mail'?' (posted '+iso(sd)+')':''),to:u.tenant+(m==='Email'&&u.tmail?' ('+u.tmail+')':''),buffer:daysBetween(dd,c.statutory),eff:iso(c.effective),file:(own?n1Doc.name:($('f-copy').files&&$('f-copy').files[0]?$('f-copy').files[0].name:''))});hist(u,'N1 served and recorded')}}
   if(JSON.stringify(u)!==before)(undoLL[u.id]=undoLL[u.id]||[]).push(before);
   renderRadar()});
 $('detail').addEventListener('toggle',function(e){var t=e.target;if(!t.classList||!t.classList.contains('more'))return;if(t.dataset.sub)subOpen[t.dataset.sub]=t.open;else openLL=t.open},true);
@@ -1451,7 +1454,7 @@ function fcRun(){var dv=$('fc-date').value,rv=$('fc-rent').value.trim(),ex=$('fc
   rent=round2(+rv||0);if(rv!==''&&!(rent>0)){bad('Check the rent.');return}
   msg.hidden=true;r=fcDates(last,TODAY);y=r.effective.getUTCFullYear();g=GUIDE[y];nr=(!ex&&g!=null&&rent>0)?round2(rent*(1+g/100)):null;
   cap=ex?'<b>No cap</b><span class="small muted">Exempt unit</span>':g==null?'<b>Not set yet</b><span class="small muted">'+y+' guideline: by Aug 31, '+(y-1)+'</span>':'<b class="num">'+(nr?money(nr):g+'%')+'</b><span class="small muted">'+(nr?g+'% guideline, '+y:'Guideline, '+y)+'</span>';
-  h='<div class="kv"><div><span class="label">Serve '+(ex?'N2':'N1')+' by</span><b class="num" id="fc-by">'+fmt(r.serveBy)+'</b><span class="small muted" id="fc-mail">'+(r.mail?'By mail: '+fmt(r.mail).slice(4,-6):'Mail: too late')+'</span></div><div><span class="label">New rent from</span><b class="num" id="fc-from">'+fmt(r.effective).slice(4)+'</b></div><div id="fc-cap"><span class="label">New rent, max</span>'+cap+'</div></div>';
+  h='<div class="kv"><div><span class="label">Serve '+(ex?'N2':'N1')+' by</span><b class="num" id="fc-by">'+fmt(r.serveBy)+'</b><span class="small muted" id="fc-mail">'+(r.mail?'By mail: '+fmt(r.mail).slice(4,-6):'Mail: too late')+'</span></div><div><span class="label">New rent from</span><b class="num" id="fc-from">'+fmt(r.effective).slice(4)+'</b></div><div id="fc-cap"><span class="label">New rent, max</span>'+cap+'</div>'+(nr?'<div id="fc-worth"><span class="label">Worth</span><b class="num">'+money(round2((nr-rent)*12))+'</b><span class="small muted">per year</span></div>':'')+'</div>';
   if(r.late)h+='<p class="note warn" id="fc-late">Earliest was '+fmt(r.anniv).slice(4)+'. '+(r.months>12?'Missed years cannot be added.':'Delay: '+r.months+(r.months===1?' month':' months')+(nr?', '+money(round2((nr-rent)*r.months)):'')+'.')+'</p>'+(r.alt?'<p class="small" id="fc-alt">'+fmt(r.alt.effective).slice(4)+' still works if served by '+fmt(r.alt.serveBy).slice(0,-6)+', not by mail.</p>':'');
   for(yy=TODAY.getUTCFullYear();yy<=TODAY.getUTCFullYear()+2;yy++)if(GUIDE[yy]!=null)gl.push(GUIDE[yy]+'% for '+yy);
   h+='<div class="btns"><button class="btn pri" type="button" id="fc-go">Start trial</button></div><p class="small muted" id="fc-pitch">Reminders before each date. 30 days free, no card.</p>'
@@ -1495,7 +1498,7 @@ function run(fn,a,arg,kind){var f=cur(kind),old=document.getElementById('proofPi
 function undoBtn(f){return undo[f.id]&&undo[f.id].length?'<div class="btns"><button class="btn" data-act="undo">Undo the last step</button></div>':''}
 var LAUNCH=[['guide','Information guide given and explained','Before any service or assistance'],['agreement','Listing agreement signed','Expiry date shown on the first page'],['id','Seller identification verified'],['consent','Owner\'s written consent to advertise, with dates'],['mls','On MLS'],['showings','Showing instructions set'],['web','On the website'],['ads','Classified ads up']];
 var SIGNUP=[['guide','Information guide given and explained','Before any service or assistance'],['agreement','Buyer representation agreement signed','Start and expiry dates set out clearly'],['id','Buyer identification verified']];
-var PRECLOSE=[['lease','Signed lease on file'],['n1','Last served rent-increase notice on file','Sets the lawful rent'],['deposit','Rent deposit amount and interest confirmed in writing','Adjusted on closing'],['auth','Landlord\'s written authorization for showings','24 hours written notice']];
+var PRECLOSE=[['lease','Signed lease in hand'],['n1','Last served rent-increase notice in hand','Sets the lawful rent'],['deposit','Rent deposit amount and interest confirmed in writing','Adjusted on closing'],['auth','Landlord\'s written authorization for showings','24 hours written notice']];
 function has(f,k){return k==='consent'?f.consent.given:!!f.ck[k]}
 function firstOpen(f,list){for(var i=0;i<list.length;i++)if(!has(f,list[i][0]))return list[i];return null}
 function openOffers(f){return (f.offers||[]).filter(function(o){return o.status==='open'})}
@@ -1508,8 +1511,8 @@ var STAGES={seller:['Launch','Offers','Conditional','Firm to closing'],buyer:['S
 
 /* ---- deadlines: each may carry a one-click action (a, arg, b = button label) ---- */
 function dealDl(dl,who){var o=[],c=parse(dl.closing);
-  if(!dl.depositProof)o.push({d:dl.depositDue,t:'Get proof the deposit was received',hard:1,a:'dep',b:'Upload the deposit slip',p:1});
-  if(dl.condDate&&!dl.condDone){o.push({d:dl.condDate,t:'Conditions deadline',hard:1,a:'cond',b:'Upload the signed waiver or notice',p:1})}
+  if(!dl.depositProof)o.push({d:dl.depositDue,t:'Get proof the deposit was received',hard:1,a:'dep',b:'Record the deposit slip',p:1});
+  if(dl.condDate&&!dl.condDone){o.push({d:dl.condDate,t:'Conditions deadline',hard:1,a:'cond',b:'Record the signed waiver or notice',p:1})}
   o.push({d:iso(addDays(c,-14)),t:'Check both lawyers have their documents'},{d:iso(addDays(c,-2)),t:who==='buyer'?'Final walkthrough':'Buyer\'s final visit'},{d:dl.closing,t:'Closing',hard:1},{d:iso(addDays(c,30)),t:'30-day check-in'});
   return o}
 function periodEndOnOrAfter(x,ds){for(var i=0;i<63;i++){var e=addDays(x,i);if(addDays(e,1).getUTCDate()===ds)return e}return x}
@@ -1520,7 +1523,7 @@ function ownUse(f,from){var ds=parse(f.leaseStart).getUTCDate(),te=f.termEnd?par
   return {eligible:f.condo||f.complexUnits<=3,earliest:e,targetEnd:tt,latestNotice:addDays(tt,-60),blocked:blocked,fixed:!!(te&&te>=T)}}
 function deadlines(f){var o=[],st=stage(f),x;if(f.closed)return o;if(f.kind==='renter')return sortDl(renterDeadlines(f));
   if(f.kind==='seller'){
-    if(st===0){x=firstOpen(f,LAUNCH);o.push({d:iso(T),t:'Launch: '+x[1],hard:x[0]==='consent'?1:0,a:'tog',arg:x[0],b:x[0]==='consent'?'Upload the signed consent':'Done',p:x[0]==='consent'?1:0})}
+    if(st===0){x=firstOpen(f,LAUNCH);o.push({d:iso(T),t:'Launch: '+x[1],hard:x[0]==='consent'?1:0,a:'tog',arg:x[0],b:x[0]==='consent'?'Record the signed consent':'Done',p:x[0]==='consent'?1:0})}
     if(f.consent.given)o.push({d:f.consent.to,t:'Advertising consent ends',hard:1});
     o.push({d:f.listExpiry,t:'Listing expires',hard:1});
     if(!f.keysBack&&(st===3||parse(f.listExpiry)<=addDays(T,7)))o.push({d:st===3?iso(nextBiz(parse(f.deal.accepted))):f.listExpiry,t:'Collect the lockbox and showing keys',a:'keys',b:'Keys collected'});
@@ -1550,7 +1553,7 @@ function llDl0(u,far){var c=S.view(u),o=[],cn=S.corpNeed(u),bh=(u.board&&u.board
   if(u.side==='tenant'){o.push({d:iso(c.checkIn),t:'Lease-end conversation with your client'},{d:iso(addDays(parse(u.termEnd),-60)),t:'Last day for your client\'s N9',hard:1});return o}
   if(u.own)o.push({d:u.own.ends,t:'Tenant moves out (own use)'+(S.ownOwed(u.own)?'. One month owed':''),hard:1,s:1});
   if(c.status==='served'||(u.decision==='HOLD'&&!(far&&u.holdTo)))return o;
-  if(u.stage==='DRAFTED'&&!u.proof){o.push({d:iso(c.serveBy),t:'Serve the N1 and file the served copy',hard:1});return o}
+  if(u.stage==='DRAFTED'&&!u.proof){o.push({d:iso(c.serveBy),t:'Serve the N1 and record it',hard:1});return o}
   if(c.left>120&&!c.missed&&!far)return o;
   o.push({d:iso(c.review),t:((window.SBROLE==='landlord')?'Decide: increase or hold':'Get the owner\'s decision: increase or hold')},{d:iso(c.serveBy),t:'N1 serve-by',hard:1});
   return o}
@@ -1562,11 +1565,11 @@ function tl(list){return '<div class="timeline">'+list.map(function(r){var past=
 function ticks(f,items){return '<div class="timeline">'+items.map(function(i){return '<button class="tick'+(has(f,i[0])?' on':'')+'" data-act="tog" data-arg="'+i[0]+'"><span class="bx"></span><span>'+i[1]+(i[2]?'<small>'+i[2]+'</small>':'')+'</span></button>'}).join('')+'</div>'}
 function nextBox(f){var n=next(deadlines(f)),st=state(n);
   if(!n)return '<div class="nextbox"><span class="label">Do this next</span><b>Nothing due on this file</b></div>';
-  return '<div class="nextbox'+(st[1]==='red'?' red':'')+'"><span class="label">Do this next</span><b>'+esc(n.t)+'</b><span class="small muted">'+(st[0]==='Overdue'?'Was due ':'By ')+fl(n.d)+'</span>'+(n.a?'<div class="btns"><button class="btn pri" data-act="'+n.a+'"'+(n.arg!=null?' data-arg="'+n.arg+'"':'')+'>'+n.b+'</button></div>'+(n.p?'<span class="small muted">Choose the file to mark it done.</span>':''):'')+'</div>'}
+  return '<div class="nextbox'+(st[1]==='red'?' red':'')+'"><span class="label">Do this next</span><b>'+esc(n.t)+'</b><span class="small muted">'+(st[0]==='Overdue'?'Was due ':'By ')+fl(n.d)+'</span>'+(n.a?'<div class="btns"><button class="btn pri" data-act="'+n.a+'"'+(n.arg!=null?' data-arg="'+n.arg+'"':'')+'>'+n.b+'</button></div>'+(n.p?'<span class="small muted">Choose the file. Only its name is kept.</span>':''):'')+'</div>'}
 function steps(f){var s=STAGES[f.kind];if(!s)return '';var k=stage(f);return '<div class="gate">'+s.map(function(x,i){return '<span class="step '+(i<k?'done':i===k?'on':'')+'">'+x+'</span>'}).join('<span class="muted">›</span>')+'</div>'}
 function more(kind,label,inner){return '<details class="more"'+(open[kind]?' open':'')+'><summary>'+label+'</summary><div class="bd2">'+inner+'</div></details>'}
 function dealCard(f){var x=f.deal;if(!x)return '';var firm=!x.condDate||x.condDone;
-  var h='<div><span class="label">The deal</span><div class="kv" style="margin-top:6px"><div><b class="num">'+f4(x.accepted)+'</b><span class="small muted">Accepted</span></div><div><b>'+(firm?'Firm':'Conditional')+'</b><span class="small muted">'+(firm?'Conditions are done'+(x.condFile?' · '+esc(x.condFile):''):'Conditions until '+f4(x.condDate))+'</span></div><div><b class="num">'+f4(x.closing)+'</b><span class="small muted">Closing</span></div><div><b>'+(x.depositProof?'Proof filed':'No proof yet')+'</b><span class="small muted">Deposit, due '+f4(x.depositDue)+(x.depositFile?' · '+esc(x.depositFile):'')+'</span></div></div>';
+  var h='<div><span class="label">The deal</span><div class="kv" style="margin-top:6px"><div><b class="num">'+f4(x.accepted)+'</b><span class="small muted">Accepted</span></div><div><b>'+(firm?'Firm':'Conditional')+'</b><span class="small muted">'+(firm?'Conditions are done'+(x.condFile?' · '+esc(x.condFile):''):'Conditions until '+f4(x.condDate))+'</span></div><div><b class="num">'+f4(x.closing)+'</b><span class="small muted">Closing</span></div><div><b>'+(x.depositProof?'Proof recorded':'No proof yet')+'</b><span class="small muted">Deposit, due '+f4(x.depositDue)+(x.depositFile?' · '+esc(x.depositFile):'')+'</span></div></div>';
   h+='<div class="btns" style="margin-top:10px">'+(x.depositProof?'':'<button class="btn" data-act="depsay">They sent a draft receipt</button>')+'</div>';
   h+='<form class="grid" style="margin-top:10px">'+(x.conds?'':'<label>Conditions deadline<input type="date" id="'+f.kind+'-cd" value="'+(x.condDate||'')+'"></label>')+'<label>Closing date<input type="date" id="'+f.kind+'-cl" value="'+x.closing+'"></label></form><div class="btns" style="margin-top:8px"><button class="btn" data-act="dates">Save the dates from the accepted offer</button></div>';
   if(firm&&f.kind==='seller')h+='<div class="note" style="margin-top:10px">Firm: ads down, card to Sold, collect keys.</div>';
@@ -1583,7 +1586,7 @@ function renderSeller(){listRows('seller');var f=cur('seller');if(!f){$('detail-
   var oo=openOffers(f),h=head(f,'Seller '+esc(f.client))+steps(f);
   if(!f.consent.given)h+='<div class="note red">No written consent to advertise. Nothing identifying the property can go out.</div>';
   h+=note('seller')+nextBox(f)+undoBtn(f);
-  var m='<div class="kv"><div><span class="label">Listing expires</span><b class="num">'+f4(f.listExpiry)+'</b></div><div><span class="label">Consent to advertise</span><b>'+(f.consent.given?'On file':'Missing')+'</b><span class="small muted">'+(f.consent.given?f4(f.consent.from)+' to '+f4(f.consent.to)+(f.consent.file?' · '+esc(f.consent.file):''):'Needs start and end dates')+'</span></div><div><span class="label">Showing keys</span><b>'+(f.keysBack?'Collected':esc(f.keys))+'</b></div></div>';
+  var m='<div class="kv"><div><span class="label">Listing expires</span><b class="num">'+f4(f.listExpiry)+'</b></div><div><span class="label">Consent to advertise</span><b>'+(f.consent.given?'Recorded':'Missing')+'</b><span class="small muted">'+(f.consent.given?f4(f.consent.from)+' to '+f4(f.consent.to)+(f.consent.file?' · '+esc(f.consent.file):''):'Needs start and end dates')+'</span></div><div><span class="label">Showing keys</span><b>'+(f.keysBack?'Collected':esc(f.keys))+'</b></div></div>';
   m+='<div><span class="label">Launch checklist</span><div style="margin-top:6px">'+ticks(f,LAUNCH)+'</div></div>';
   m+='<div><span class="label">Offer desk</span>';
   if(oo.length>=2)m+='<div class="note '+(f.told===oo.length?'ok':'red')+'" style="margin-top:6px">'+oo.length+' competing offers. Tell every offeror the number.'+(f.told===oo.length?' Recorded as told.':' Not yet recorded for this count.')+'</div>';
@@ -1680,14 +1683,14 @@ function syncConds(x){if(!x.conds)return;var op=x.conds.filter(function(k){retur
   x.condDone=!op.length;x.condDate=op.length?op[0]:(x.conds.length?x.conds.map(function(k){return k.d}).sort().pop():null)}
 function buyerExtra(f){var o=[];if(f.preExp&&!f.cash&&(!f.deal||(f.deal.condDate&&!f.deal.condDone)))o.push({d:f.preExp,t:'Rate hold expires'});return o}
 function buyerDl(f){var x=f.deal,o=[],c=parse(x.closing),firm=!x.condDate||x.condDone;
-  if(!x.depositProof)o.push({d:x.depositDue,t:'Get proof the deposit was received',hard:1,a:'dep',b:'Upload the deposit slip',p:1});
-  if(x.conds&&x.conds.length)x.conds.forEach(function(k,i){if(!k.done)o.push({d:k.d,t:'Condition deadline: '+k.t+'. Waive, fulfil or extend in writing',hard:1,a:'condx',arg:i,b:'Upload the waiver or notice',p:1})});
-  else if(x.condDate&&!x.condDone)o.push({d:x.condDate,t:'Conditions deadline',hard:1,a:'cond',b:'Upload the signed waiver or notice',p:1});
+  if(!x.depositProof)o.push({d:x.depositDue,t:'Get proof the deposit was received',hard:1,a:'dep',b:'Record the deposit slip',p:1});
+  if(x.conds&&x.conds.length)x.conds.forEach(function(k,i){if(!k.done)o.push({d:k.d,t:'Condition deadline: '+k.t+'. Waive, fulfil or extend in writing',hard:1,a:'condx',arg:i,b:'Record the waiver or notice',p:1})});
+  else if(x.condDate&&!x.condDone)o.push({d:x.condDate,t:'Conditions deadline',hard:1,a:'cond',b:'Record the signed waiver or notice',p:1});
   BUYCLOSE.forEach(function(b){if(x.ck&&x.ck[b[0]])return;if(!firm&&b[0]!=='lawyer')return;o.push({d:bcDate(x,b),t:b[1],a:'btog',arg:b[0],b:'Done'})});
   o.push({d:x.closing,t:'Closing. Keys from the lawyer',hard:1},{d:iso(addDays(c,30)),t:'30-day check-in'});
   return o}
-function buyerFinance(f){var h='<div><span class="label">Financing</span><div class="kv" style="margin-top:6px"><div><b class="num">'+(f.cash?'Paying cash':f.preAmt?money(f.preAmt):'Not on file')+'</b><span class="small muted">Pre-approval</span></div><div><b class="num">'+(f.preExp?f4(f.preExp):'Not set')+'</b><span class="small muted">Rate hold expires'+(f.preExp?' · '+daysBetween(T,parse(f.preExp))+' days':'')+'</span></div></div>';
-  if(!f.preExp&&!f.cash&&!f.deal)h+='<p class="small muted" style="margin-top:6px">No pre-approval on file.</p>';
+function buyerFinance(f){var h='<div><span class="label">Financing</span><div class="kv" style="margin-top:6px"><div><b class="num">'+(f.cash?'Paying cash':f.preAmt?money(f.preAmt):'Not set')+'</b><span class="small muted">Pre-approval</span></div><div><b class="num">'+(f.preExp?f4(f.preExp):'Not set')+'</b><span class="small muted">Rate hold expires'+(f.preExp?' · '+daysBetween(T,parse(f.preExp))+' days':'')+'</span></div></div>';
+  if(!f.preExp&&!f.cash&&!f.deal)h+='<p class="small muted" style="margin-top:6px">No pre-approval yet.</p>';
   h+='<form class="grid" style="margin-top:10px"><label>Pre-approved amount<input id="bp-amt" type="number" min="0" step="1000" value="'+(f.preAmt||'')+'"></label><label>Rate hold expires<input id="bp-exp" type="date" value="'+(f.preExp||'')+'"></label><label>Paying cash?<select id="bp-cash"><option value="">No</option><option value="y"'+(f.cash?' selected':'')+'>Yes</option></select></label></form><div class="btns" style="margin-top:8px"><button class="btn" data-act="preapp">Save financing</button></div></div>';
   return h}
 function buyerConds(f){var x=f.deal;if(!x)return '';var h='<div><span class="label">Conditions</span>',firm=!x.condDate||x.condDone;
@@ -1703,9 +1706,9 @@ function buyerConds(f){var x=f.deal;if(!x)return '';var h='<div><span class="lab
 var SIGNUP_T=[['guide','Information guide given and explained','Before any service or assistance'],['agreement','Tenant representation agreement signed','Start and expiry dates set out clearly'],['docs','Application package ready','Application, credit report, job letter, paystubs']];
 var MOVEIN=[['insurance','Tenant insurance',-14,'Proof to the landlord'],['hydro','Hydro and utilities',-14,'Accounts set up in your client\'s name for the move-in date'],['reg','Building registration',-10,'Register with management. Lease and insurance first'],['elevator','Elevator booking',-7,'Book the elevator after registration'],['keys','Key pickup',-2,'Key deposit receipted']];
 function renterDl(f){var x=f.deal,o=[],mi=parse(x.moveIn);
-  if(!x.depositProof)o.push({d:x.depositDue,t:'Get the landlord\'s receipt for the deposit',hard:1,a:'dep',b:'Upload the deposit receipt',p:1});
+  if(!x.depositProof)o.push({d:x.depositDue,t:'Get the landlord\'s receipt for the deposit',hard:1,a:'dep',b:'Record the deposit receipt',p:1});
   if(openOffers(f).length)o.push({d:iso(T),t:'Withdraw your client\'s other open applications in writing',hard:1,a:'wd',b:'Withdrawn in writing'});
-  if(!x.ck.lease)o.push({d:iso(addDays(parse(x.accepted),21)),t:'Signed copy of the lease due from the landlord (21 days)',hard:1,a:'lease',b:'Upload the signed lease',p:1});
+  if(!x.ck.lease)o.push({d:iso(addDays(parse(x.accepted),21)),t:'Signed copy of the lease due from the landlord (21 days)',hard:1,a:'lease',b:'Record the signed lease',p:1});
   MOVEIN.forEach(function(m){if(!x.ck[m[0]])o.push({d:iso(addDays(mi,m[2])),t:m[1],a:'mtog',arg:m[0],b:'Done'})});
   if(!x.movedIn)o.push({d:x.moveIn,t:'Move-in day',hard:1,a:'moved',b:'Client has moved in'});
   else{if(!f.handed)o.push({d:iso(T),t:'Start lease-end tracking for this tenancy',a:'handoff',b:'Start tracking'});
@@ -1731,7 +1734,7 @@ function renderRenter(){listRows('renter');var f=cur('renter');if(!f){$('detail-
   if(!f.deal)m+='<form class="grid" style="margin-top:10px"><label>Application for (address)<input id="ro-from"></label><label>Monthly rent offered<input id="ro-rent" type="number" min="1" step="0.01"></label><label>Irrevocable until<input type="date" id="ro-irr" value="'+d(1)+'"></label></form><div class="btns" style="margin-top:8px"><button class="btn" data-act="addoffer">Log the application</button></div>';
   m+='</div>';
   if(f.deal){var x=f.deal;
-    m+='<div><span class="label">The lease</span><div class="kv" style="margin-top:6px"><div><b class="num">'+f4(x.accepted)+'</b><span class="small muted">Accepted</span></div><div><b class="num">'+money(x.rent||0)+'</b><span class="small muted">Monthly rent</span></div><div><b class="num">'+f4(x.moveIn)+'</b><span class="small muted">Move-in</span></div><div><b>'+(x.depositProof?'Receipt filed':'No receipt yet')+'</b><span class="small muted">Deposit'+(x.depositFile?' · '+esc(x.depositFile):'')+'</span></div><div><b>'+(x.ck.lease?'On file':'Not yet')+'</b><span class="small muted">Signed lease copy'+(x.leaseFile?' · '+esc(x.leaseFile):'')+'</span></div></div>';
+    m+='<div><span class="label">The lease</span><div class="kv" style="margin-top:6px"><div><b class="num">'+f4(x.accepted)+'</b><span class="small muted">Accepted</span></div><div><b class="num">'+money(x.rent||0)+'</b><span class="small muted">Monthly rent</span></div><div><b class="num">'+f4(x.moveIn)+'</b><span class="small muted">Move-in</span></div><div><b>'+(x.depositProof?'Receipt recorded':'No receipt yet')+'</b><span class="small muted">Deposit'+(x.depositFile?' · '+esc(x.depositFile):'')+'</span></div><div><b>'+(x.ck.lease?'Recorded':'Not yet')+'</b><span class="small muted">Signed lease copy'+(x.leaseFile?' · '+esc(x.leaseFile):'')+'</span></div></div>';
     m+='<p class="small muted" style="margin-top:8px">Signed copy is due within 21 days (RTA s. 12).</p>';
     m+='<form class="grid" style="margin-top:10px"><label>Move-in date<input type="date" id="rd-mi" value="'+x.moveIn+'"></label><label>Monthly rent<input type="number" id="rd-rent" min="1" step="0.01" value="'+(x.rent||'')+'"></label></form><div class="btns" style="margin-top:8px"><button class="btn" data-act="rdates">Save from the signed lease</button></div>';
     m+='<div style="margin-top:10px"><span class="label">Move-in checklist</span><div class="timeline" style="margin-top:6px">'+MOVEIN.map(function(i){return '<button class="tick'+(x.ck[i[0]]?' on':'')+'" data-act="mtog" data-arg="'+i[0]+'"><span class="bx"></span><span>'+i[1]+'<small>'+(i[3]?i[3]+'. ':'')+'By '+f4(iso(addDays(parse(x.moveIn),i[2])))+'</small></span></button>'}).join('')+'</div></div></div>'}
@@ -2213,7 +2216,7 @@ window.SBPAY={agent:'https://buy.stripe.com/test_fZufZhdJZ6AH3Wg7OSgw000',landlo
 })();
 </script>
 <script>/* Phones can hold an old page: check for a newer build and offer it. */
-(function(){var B='Dec 29, 12:46 PM',last=0,bar=null;
+(function(){var B='Dec 29, 1:41 PM',last=0,bar=null;
   function show(){if(bar)return;bar=document.createElement('div');bar.setAttribute('role','status');bar.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--ink,#111);color:var(--bg,#fff);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));display:flex;gap:12px;align-items:center;justify-content:center;font-size:15px';
     var t=document.createElement('span');t.textContent='New version';var b=document.createElement('button');b.type='button';b.className='btn';b.textContent='Refresh';b.onclick=function(){location.replace(location.pathname+'?v='+Date.now())};var l=document.createElement('button');l.type='button';l.className='btn';l.textContent='Later';l.onclick=function(){bar.remove();bar=null;last=Date.now()+540000};bar.appendChild(t);bar.appendChild(b);bar.appendChild(l);document.body.appendChild(bar)}
   function check(){if(Date.now()-last<60000)return;last=Date.now();try{fetch(location.pathname+'?b='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){var m=/var B='([^']+)',last=0/.exec(t);if(m&&m[1]!==B)show()},function(){})}catch(e){}}
