@@ -1097,14 +1097,17 @@ function slYmd(x){return String(x||'').replace(/-/g,'/')}
 function slTen(s){return String(s||'').split(/\s*(?:,|;|&|\band\b|\n)\s*/i).map(function(x){return x.trim()}).filter(function(x){return x&&!/^(you|tenant)$/i.test(x)}).slice(0,4).map(function(x){var p=nameParts(x);return p[1]?{l:p[1],f:p[0]}:{l:p[0],f:''}})}
 /* Habits of the same landlord carry over from the last lease filled on this account. Facts about the unit never do. */
 function slLast(u){var o=units.filter(function(x){return x.id!==u.id&&x.sl&&x.sl.on}).sort(function(a,b){return a.sl.on<b.sl.on?1:a.sl.on>b.sl.on?-1:b.id-a.id})[0];return o?o.sl:{}}
-function slInit(u){var a=n4A(u),w=n1Who(u),L=slLast(u),na=addrParts(w.addr),rent=u.rent?String(u.rent):'',d;
+/* What a new lease starts from. Tick choices, amounts and the smoking rules come from the last lease filled. The three boxes that can hold an owner's
+   contact details (email, emergency contact, how rent is paid) come from it only on a landlord account, where every unit is the account holder's own.
+   On an agent account they never cross from one unit to another. Facts about a unit, the keys handed over included, start empty. */
+function slInit(u){var a=n4A(u),w=n1Who(u),L=slLast(u),O=(window.SBROLE==='landlord')?L:{},na=addrParts(w.addr),rent=u.rent?String(u.rent):'',d;
   d={id:u.id,ll:w.name||'',ll2:'',t:slTen(u.tenant),un:a.un||'',no:a.no||'',st:a.st||'',city:a.city||'',pc:a.pc||'',park:'',condo:isCondo(u)?'y':'n',
     nun:na.un||'',nno:na.no||'',nst:na.st||'',npo:'',ncity:na.city||'',nprov:(!na.prov||na.prov==='ON')?'Ontario':na.prov,npc:na.pc||'',
-    em:u.email?'y':'n',lm:L.lm||'',tm:u.tmail||'',emg:(u.llPhone||L.emgt)?'y':'n',emgt:u.llPhone||L.emgt||'',
+    em:u.email?'y':'n',lm:O.lm||'',tm:u.tmail||'',emg:(u.llPhone||O.emgt)?'y':'n',emgt:u.llPhone||O.emgt||'',
     start:u.leaseStart||'',term:(u.mtm||!u.termEnd)?'m':'f',end:u.termEnd||'',termt:'',day:slOrd(rentDay(u)),per:'m',pert:'',
-    base:rent,pk:'',o:[['',''],['',''],['','']],payto:w.name||'',how:L.how||'',pamt:'',pdue:'',pfrom:'',pto:'',nsf:L.nsf||'',
+    base:rent,pk:'',o:[['',''],['',''],['','']],payto:w.name||'',how:O.how||'',pamt:'',pdue:'',pfrom:'',pto:'',nsf:L.nsf||'',
     gas:false,ac:false,stor:false,laun:false,launp:'n',gp:false,gpp:'n',oth:'',svct:'',el:'',ht:'',wa:'',utt:'',
-    dep:L.dep||'y',depa:rent,key:L.key||'n',keya:L.keya||'',keyt:L.keyt||'',disc:'n',disct:'',smoke:L.smoke||'n',smoket:L.smoket||'',ins:L.ins||'',add:L.add||'n'};
+    dep:L.dep||'y',depa:rent,key:L.key||'n',keya:L.keya||'',keyt:'',disc:'n',disct:'',smoke:L.smoke||'n',smoket:L.smoket||'',ins:L.ins||'',add:L.add||'n'};
   /* Answers already kept on this unit win over the defaults. */
   if(u.sl&&typeof u.sl==='object'){Object.keys(u.sl).forEach(function(k){d[k]=JSON.parse(JSON.stringify(u.sl[k]))});d.id=u.id}
   if(!Array.isArray(d.t))d.t=[];if(!Array.isArray(d.o)||d.o.length!==3)d.o=[['',''],['',''],['','']];return d}
@@ -2424,7 +2427,7 @@ window.SBPAY={agent:'https://buy.stripe.com/test_fZufZhdJZ6AH3Wg7OSgw000',landlo
 })();
 </script>
 <script>/* Phones can hold an old page: check for a newer build and offer it. */
-(function(){var B='Dec 29, 3:33 PM',last=0,bar=null;
+(function(){var B='Dec 29, 4:34 PM',last=0,bar=null;
   function show(){if(bar)return;bar=document.createElement('div');bar.setAttribute('role','status');bar.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--ink,#111);color:var(--bg,#fff);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));display:flex;gap:12px;align-items:center;justify-content:center;font-size:15px';
     var t=document.createElement('span');t.textContent='New version';var b=document.createElement('button');b.type='button';b.className='btn';b.textContent='Refresh';b.onclick=function(){location.replace(location.pathname+'?v='+Date.now())};var l=document.createElement('button');l.type='button';l.className='btn';l.textContent='Later';l.onclick=function(){bar.remove();bar=null;last=Date.now()+540000};bar.appendChild(t);bar.appendChild(b);bar.appendChild(l);document.body.appendChild(bar)}
   function check(){if(Date.now()-last<60000)return;last=Date.now();try{fetch(location.pathname+'?b='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){var m=/var B='([^']+)',last=0/.exec(t);if(m&&m[1]!==B)show()},function(){})}catch(e){}}
