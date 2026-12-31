@@ -234,7 +234,7 @@ body.newpw nav.tabs,body.newpw main,body.newpw footer,body.newpw #p-role,body.ne
     <b id="pay-plan"></b>
     <span class="small muted">Files kept. Cancel anytime.</span>
     <div id="pay-msg" class="note" hidden></div>
-    <div class="btns"><a class="btn pri" id="pay-go" href="#">Subscribe</a><button class="btn" id="pay-check" type="button">Paid already</button></div>
+    <div class="btns"><a class="btn pri" id="pay-go" href="#">Subscribe</a><a class="btn" id="pay-year" href="#" hidden>$290 a year</a><button class="btn" id="pay-check" type="button">Paid already</button></div>
     <div id="pay-free" hidden><span class="small muted">3 units stay free.</span><div class="btns" style="margin-top:8px"><button class="btn" id="pay-keep-btn" type="button">Keep 3 units</button></div><div id="pay-keep" class="btns" style="margin-top:8px" hidden></div></div>
   </div>
 </section>
@@ -250,6 +250,7 @@ body.newpw nav.tabs,body.newpw main,body.newpw footer,body.newpw #p-role,body.ne
   <section id="p-today" role="tabpanel" aria-labelledby="t-today">
     <div class="panel" id="guide" hidden></div>
     <div class="note" id="vht" hidden></div>
+    <div class="panel" id="offer" hidden><div class="hd"><h2>Early price</h2><div class="btns"><button class="btn" id="offer-hide" type="button">Hide</button></div></div><div class="bd"><span class="small muted" id="offer-note"></span><div class="btns" style="margin-top:8px"><a class="btn pri" id="offer-m" href="#" hidden>$19 a month</a><a class="btn" id="offer-y" href="#" hidden>$290 a year</a></div></div></div>
     <div class="counts" id="today-counts"></div>
     <div class="panel"><div class="hd"><h2>Next up</h2><div class="btns"><button class="btn" id="calBtn" type="button">Add to calendar</button><button class="btn" id="calSub" type="button">Subscribe</button></div></div><div class="bd" id="calBox" hidden></div><div class="rows" id="today-rows"></div></div>
   </section>
@@ -350,7 +351,7 @@ body.newpw nav.tabs,body.newpw main,body.newpw footer,body.newpw #p-role,body.ne
     
     <div class="plans">
       <div class="panel plan"><span class="label">Landlords</span><h2>Free</h2><div class="price num">$0</div><ul class="small"><li>3 units</li><li>Serve-by dates per unit</li><li>Service record per unit</li><li>Break-even check</li><li>Condo and own-use dates</li></ul></div>
-      <div class="panel plan"><span class="label">Agents, 4+ units</span><h2>Pro</h2><div class="price num">$29<span class="small muted"> / month</span></div><ul class="small"><li>60 days free</li><li>25 active files</li><li>Unlimited deal rollouts</li><li>Renewal report for owners</li><li>Condo and own-use dates</li></ul></div>
+      <div class="panel plan"><span class="label">Agents, 4+ units</span><h2>Pro</h2><div class="price num">$29<span class="small muted"> / month</span></div><ul class="small"><li>60 days free</li><li id="pl-year" hidden>Or $290 a year</li><li>25 active files</li><li>Unlimited deal rollouts</li><li>Renewal report for owners</li><li>Condo and own-use dates</li></ul></div>
       <div class="panel plan"><span class="label">Teams</span><h2>Team</h2><div class="price num">Ask</div><ul class="small"><li>More than 25 files</li><li><a href="mailto:servebyapp@gmail.com">Email us</a></li></ul></div>
     </div>
     </section>
@@ -2344,8 +2345,12 @@ window.SBPAY={agent:'https://buy.stripe.com/test_fZufZhdJZ6AH3Wg7OSgw000',landlo
   function sig(d){return JSON.stringify(d)+role+(remind?1:0)+JSON.stringify(window.SBdue())}
   var plan=null,keepSel=[],PAY=window.SBPAY||{};
   function price(r){return 'Pro \u00b7 $29 a month'}
-  function link(r){var u=PAY.agent,m=store.me?store.me():null;if(!u||!m)return '';
-    return u+(u.indexOf('?')<0?'?':'&')+'client_reference_id='+encodeURIComponent(m.id)+'&locked_prefilled_email='+encodeURIComponent(m.email||'')}
+  function link(r,k){var u=k==='year'?PAY.year:PAY.agent,m=store.me?store.me():null;if(!u||!m)return '';
+    return u+(u.indexOf('?')<0?'?':'&')+'client_reference_id='+encodeURIComponent(m.id)+'&locked_prefilled_email='+encodeURIComponent(m.email||'')+(k==='early'&&PAY.promo?'&prefilled_promo_code='+encodeURIComponent(PAY.promo):'')}
+  function offerUi(){var bx=$('offer'),py=$('pl-year');if(py)py.hidden=!PAY.year;if(!bx)return;var hid=false,n=0;try{hid=localStorage.getItem('sb-offer-hide')==='1'}catch(e){}try{n=window.SB.units.length}catch(e){}
+    var d=left(),on=!!(plan&&plan.on&&!plan.paid&&role&&PAY[role]&&d>0&&(n>=3||d<=15)&&!hid&&!freeOk()),lm=on&&PAY.promo?link(role,'early'):'',ly=on?link(role,'year'):'';
+    bx.hidden=!(lm||ly);if(bx.hidden)return;$('offer-m').hidden=!lm;$('offer-m').href=lm||'#';$('offer-y').hidden=!ly;$('offer-y').href=ly||'#';
+    $('offer-note').textContent=(lm?'$19 for 3 months, then $29. Until trial ends.':'')+(lm&&ly?' ':'')+(ly?'Year: 2 months free.':'')}
   function portal(){var m=store.me?store.me():null;return PAY.portal+(m&&m.email?'?prefilled_email='+encodeURIComponent(m.email):'')}
   function left(){return plan?Math.ceil((new Date(plan.trial_ends).getTime()-Date.now())/864e5):0}
   function openN(){try{return window.SBio.openUnits()}catch(e){return 99}}
@@ -2355,10 +2360,10 @@ window.SBPAY={agent:'https://buy.stripe.com/test_fZufZhdJZ6AH3Wg7OSgw000',landlo
   function keepUi(on){var bx=$('pay-free'),k=$('pay-keep');if(!bx||!k)return;bx.hidden=!on;if(!on){k.hidden=true;return}
     k.textContent='';window.SBio.openList().forEach(function(u){var x=document.createElement('button');x.className='btn';x.type='button';x.setAttribute('data-keep',u.id);if(keepSel.indexOf(u.id)>=0)x.className='btn pri';x.textContent=u.addr;k.appendChild(x)})}
   function payMsg(t){var m=$('pay-msg');m.textContent=t;m.hidden=!t}
-  function gate(){var rb=$('roleBtn'),lock=!!(plan&&plan.on&&plan.paid&&role);window.SBfreeCap=!!(plan&&plan.on&&role==='landlord'&&!plan.paid&&left()<=0);if(rb&&role){rb.disabled=lock;rb.textContent=(role==='landlord'?'Landlord':'Agent')+(lock?'':' \u00b7 switch')}
+  function gate(){offerUi();var rb=$('roleBtn'),lock=!!(plan&&plan.on&&plan.paid&&role);window.SBfreeCap=!!(plan&&plan.on&&role==='landlord'&&!plan.paid&&left()<=0);if(rb&&role){rb.disabled=lock;rb.textContent=(role==='landlord'?'Landlord':'Agent')+(lock?'':' \u00b7 switch')}
     if(lock&&plan.plan==='landlord'&&role!==plan.plan){window.SBrole.set(plan.plan);return}
     var open=allowed(),was=!b.classList.contains('paying');b.classList.toggle('paying',!open);$('p-pay').hidden=open;
-    if(!open){var fr=role==='landlord'&&!plan.paid;$('pay-title').textContent=plan.paid?'Pro plan needed':fr?'4 units or more':'Trial ended';$('pay-plan').textContent=price(role);$('pay-go').href=link(role);keepUi(fr);if(was)window.scrollTo(0,0)}
+    if(!open){var fr=role==='landlord'&&!plan.paid;$('pay-title').textContent=plan.paid?'Pro plan needed':fr?'4 units or more':'Trial ended';$('pay-plan').textContent=price(role);$('pay-go').href=link(role);var yb=$('pay-year'),yl=link(role,'year');if(yb){yb.hidden=!yl;yb.href=yl||'#'}keepUi(fr);if(was)window.scrollTo(0,0)}
     var ub=$('upBtn');if(ub)ub.hidden=!(lock&&plan.plan==='landlord'&&PAY.portal);var cb=$('cancelBtn');if(cb)cb.hidden=!(lock&&PAY.portal);
     var pb=$('planBtn');if(!pb)return;if(!plan||!plan.on||!role||!PAY[role]){pb.hidden=true;return}
     pb.hidden=false;var d=left();
@@ -2404,6 +2409,7 @@ window.SBPAY={agent:'https://buy.stripe.com/test_fZufZhdJZ6AH3Wg7OSgw000',landlo
   var cn=$('cancelBtn');if(cn)cn.addEventListener('click',function(){var n=$('save-note');if(n){n.textContent='Stripe emails you a link. Cancel there.';n.className='note';n.hidden=false}window.open(portal(),'_blank','noopener')});
   var pl=$('planBtn');if(pl)pl.addEventListener('click',function(){if(plan&&!plan.paid&&freeOk()&&!pl.dataset.go){var n=$('save-note');if(n){n.textContent='3 units free. More: Pro, $29 a month.';n.className='note';n.hidden=false}pl.dataset.go='1';pl.textContent='Subscribe';return}
     var u=plan&&plan.paid?portal():link(role);if(u)location.href=u});
+  var oh=$('offer-hide');if(oh)oh.addEventListener('click',function(){try{localStorage.setItem('sb-offer-hide','1')}catch(e){}$('offer').hidden=true});
   var kb=$('pay-keep-btn');if(kb)kb.addEventListener('click',function(){var k=$('pay-keep');k.hidden=!k.hidden;keepSel=[];keepUi(true);payMsg(k.hidden?'':'Pick 3 units. The others close. Nothing is deleted.')});
   var kk=$('pay-keep');if(kk)kk.addEventListener('click',function(e){var x=e.target.closest('[data-keep]');if(!x)return;var ki=+x.getAttribute('data-keep'),kp=keepSel.indexOf(ki);if(kp<0)keepSel.push(ki);else keepSel.splice(kp,1);x.className=kp<0?'btn pri':'btn';if(keepSel.length<3)return;window.SBio.keepSet(keepSel.slice());keepSel=[];payMsg('');kk.hidden=true;gate();queue()});
   var fg=$('au-forgot');if(fg)fg.addEventListener('click',function(){var e=$('au-email').value.trim();if(!e){say('Enter your email first.',true);return}
@@ -2454,7 +2460,7 @@ window.SBPAY={agent:'https://buy.stripe.com/test_fZufZhdJZ6AH3Wg7OSgw000',landlo
 })();
 </script>
 <script>/* Phones can hold an old page: check for a newer build and offer it. */
-(function(){var B='Dec 30, 10:05 PM',last=0,bar=null;
+(function(){var B='Dec 30, 10:22 PM',last=0,bar=null;
   function show(){if(bar)return;bar=document.createElement('div');bar.setAttribute('role','status');bar.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--ink,#111);color:var(--bg,#fff);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));display:flex;gap:12px;align-items:center;justify-content:center;font-size:15px';
     var t=document.createElement('span');t.textContent='New version';var b=document.createElement('button');b.type='button';b.className='btn';b.textContent='Refresh';b.onclick=function(){location.replace(location.pathname+'?v='+Date.now())};var l=document.createElement('button');l.type='button';l.className='btn';l.textContent='Later';l.onclick=function(){bar.remove();bar=null;last=Date.now()+540000};bar.appendChild(t);bar.appendChild(b);bar.appendChild(l);document.body.appendChild(bar)}
   function check(){if(Date.now()-last<60000)return;last=Date.now();try{fetch(location.pathname+'?b='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){var m=/var B='([^']+)',last=0/.exec(t);if(m&&m[1]!==B)show()},function(){})}catch(e){}}
